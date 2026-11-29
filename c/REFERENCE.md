@@ -10,7 +10,8 @@ Complete API reference for the Obsidian C SDK.
 ```c
 #include "core/api.h"
 
-ObsidianSDK* client = obsidian_sdk_new(options);
+PNError* err = NULL;
+ObsidianSDK* client = obsidian_sdk_new(options, &err);
 ```
 
 Create a new SDK client instance. `options` is a `voxgig_value*` map
@@ -20,13 +21,15 @@ Create a new SDK client instance. `options` is a `voxgig_value*` map
 
 | Key | Value type | Description |
 | --- | --- | --- |
+| `server` | `map` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `apikey` | `string` | API key for authentication. |
-| `base` | `string` | Base URL for API requests. |
-| `prefix` | `string` | URL prefix appended after base. |
-| `suffix` | `string` | URL suffix appended after path. |
-| `headers` | `map` | Custom headers for all requests. |
-| `feature` | `map` | Feature configuration. |
-| `system` | `map` | System overrides. |
+| `base` | `string` | Base URL of the API server. |
+| `prefix` | `string` | URL path prefix prepended to all requests. |
+| `suffix` | `string` | URL path suffix appended to all requests. |
+| `headers` | `map` | Headers sent with every request. |
+| `feature` | `map` | Feature activation flags. |
+| `system` | `map` | System overrides, such as a custom fetch function. |
+| `tls` | `map` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Test Constructor
@@ -53,19 +56,24 @@ options.
 Create a new `Command` entity instance. Pass `NULL` for no initial
 options.
 
-#### `Entity* obsidian_entity1(ObsidianSDK* client, voxgig_value* entopts)`
-
-Create a new `Entity1` entity instance. Pass `NULL` for no initial
-options.
-
 #### `Entity* obsidian_mcp(ObsidianSDK* client, voxgig_value* entopts)`
 
 Create a new `Mcp` entity instance. Pass `NULL` for no initial
 options.
 
+#### `Entity* obsidian_obsidian_local_rest(ObsidianSDK* client, voxgig_value* entopts)`
+
+Create a new `ObsidianLocalRest` entity instance. Pass `NULL` for no initial
+options.
+
 #### `Entity* obsidian_open(ObsidianSDK* client, voxgig_value* entopts)`
 
 Create a new `Open` entity instance. Pass `NULL` for no initial
+options.
+
+#### `Entity* obsidian_openapi(ObsidianSDK* client, voxgig_value* entopts)`
+
+Create a new `Openapi` entity instance. Pass `NULL` for no initial
 options.
 
 #### `Entity* obsidian_search(ObsidianSDK* client, voxgig_value* entopts)`
@@ -126,33 +134,17 @@ Entity* active = obsidian_active(client, NULL);
 | --- | --- | --- | --- |
 | `content` | `char*` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `voxgig_value* (map)` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `voxgig_value* (map)` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `char*` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `char*` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `bool` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `char*` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `voxgig_value*` | Yes | The node to edit. |
 | `targetType` | `char*` | Yes | The kind of node to edit. |
-| `value` | `voxgig_value*` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `voxgig_value*` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int64_t` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
-
-#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
-
-Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
-
-```c
-Entity* active = obsidian_active(client, NULL);
-Entity* result = active->vt->create(active, cmap(4,
-    "destination", v_map(),  // voxgig_value* (map)
-    "operation", v_str("example_operation"),  // char*
-    "target", v_str("example_target"),  // voxgig_value*
-    "targetType", v_str("example_targetType"))  // char*
-, NULL, &err);
-```
-
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string value holding the bytes, such as `voxgig_new_string_n`.
 
 #### `Entity* vt->load(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
 
@@ -166,9 +158,33 @@ if (result) {
 }
 ```
 
+#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+
+Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
+
+```c
+Entity* active = obsidian_active(client, NULL);
+Entity* result = active->vt->create(active, cmap(3,
+    "operation", v_str("example_operation"),  // char*
+    "target", v_str("example_target"),  // voxgig_value*
+    "targetType", v_str("example_targetType"))  // char*
+, NULL, &err);
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string value holding the bytes, such as `voxgig_new_string_n`.
+
+#### `Entity* vt->update(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+
+Update an existing entity. Returns the updated entity, or `NULL` with `*err` set on failure.
+
+```c
+Entity* active = obsidian_active(client, NULL);
+Entity* result = active->vt->update(active, NULL, NULL, &err);
+```
+
 #### `Entity* vt->patch(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
 
-Change part of an existing entity: only the fields given are sent. The data must include the entity id. Returns the patched entity, or `NULL` with `*err` set on failure.
+Change part of an existing entity: only the fields given are sent. Returns the patched entity, or `NULL` with `*err` set on failure.
 
 ```c
 Entity* active = obsidian_active(client, NULL);
@@ -185,15 +201,6 @@ Entity* result = active->vt->remove(active, NULL, NULL, &err);
 if (result) {
     printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
 }
-```
-
-#### `Entity* vt->update(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
-
-Update an existing entity. The data must include the entity id. Returns the updated entity, or `NULL` with `*err` set on failure.
-
-```c
-Entity* active = obsidian_active(client, NULL);
-Entity* result = active->vt->update(active, NULL, NULL, &err);
 ```
 
 ### Common Methods
@@ -232,17 +239,6 @@ Entity* command = obsidian_command(client, NULL);
 
 ### Operations
 
-#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
-
-Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
-
-```c
-Entity* command = obsidian_command(client, NULL);
-Entity* result = command->vt->create(command, cmap(1,
-    "id", v_str("example_id"))  // char*
-, NULL, &err);
-```
-
 #### `Entity** vt->list(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
 
 List entities matching the given criteria. The match is optional — pass `NULL` to list all records. Returns a `NULL`-terminated array of entities, one per record, or `NULL` with `*err` set on failure.
@@ -253,6 +249,17 @@ Entity** results = command->vt->list(command, NULL, NULL, &err);
 for (size_t i = 0; results && results[i]; i++) {
     printf("%s\n", voxgig_to_json(results[i]->vt->data(results[i], NULL)));
 }
+```
+
+#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+
+Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
+
+```c
+Entity* command = obsidian_command(client, NULL);
+Entity* result = command->vt->create(command, cmap(1,
+    "id", v_str("example_id"))  // char*
+, NULL, &err);
 ```
 
 ### Common Methods
@@ -268,56 +275,6 @@ Get the entity match criteria. Pass a map to set it.
 #### `Entity* vt->make(Entity* e)`
 
 Create a new `Command` entity instance with the same options.
-
-#### `const char* vt->get_name(Entity* e)`
-
-Return the entity name.
-
-
----
-
-## Entity1
-
-```c
-Entity* entity1 = obsidian_entity1(client, NULL);
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `authenticated` | `bool` | No | Is your current request authenticated? |
-| `ok` | `char*` | No | 'OK' |
-| `service` | `char*` | No | 'Obsidian Local REST API' |
-| `versions` | `voxgig_value* (map)` | No |  |
-
-### Operations
-
-#### `Entity* vt->load(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
-
-Load a single entity matching the given criteria. Returns the entity, whose record `vt->data` reads, or `NULL` with `*err` set on failure.
-
-```c
-Entity* entity1 = obsidian_entity1(client, NULL);
-Entity* result = entity1->vt->load(entity1, NULL, NULL, &err);
-if (result) {
-    printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
-}
-```
-
-### Common Methods
-
-#### `voxgig_value* vt->data(Entity* e, voxgig_value* args)`
-
-Get the entity data. Pass a map to set it.
-
-#### `voxgig_value* vt->matchv(Entity* e, voxgig_value* args)`
-
-Get the entity match criteria. Pass a map to set it.
-
-#### `Entity* vt->make(Entity* e)`
-
-Create a new `Entity1` entity instance with the same options.
 
 #### `const char* vt->get_name(Entity* e)`
 
@@ -343,6 +300,18 @@ Entity* mcp = obsidian_mcp(client, NULL);
 
 ### Operations
 
+#### `Entity* vt->load(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `vt->data` reads, or `NULL` with `*err` set on failure.
+
+```c
+Entity* mcp = obsidian_mcp(client, NULL);
+Entity* result = mcp->vt->load(mcp, cmap(1, "id", v_str("mcp_id")), NULL, &err);
+if (result) {
+    printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
+}
+```
+
 #### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
 
 Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
@@ -355,13 +324,42 @@ Entity* result = mcp->vt->create(mcp, cmap(2,
 , NULL, &err);
 ```
 
+### Common Methods
+
+#### `voxgig_value* vt->data(Entity* e, voxgig_value* args)`
+
+Get the entity data. Pass a map to set it.
+
+#### `voxgig_value* vt->matchv(Entity* e, voxgig_value* args)`
+
+Get the entity match criteria. Pass a map to set it.
+
+#### `Entity* vt->make(Entity* e)`
+
+Create a new `Mcp` entity instance with the same options.
+
+#### `const char* vt->get_name(Entity* e)`
+
+Return the entity name.
+
+
+---
+
+## ObsidianLocalRest
+
+```c
+Entity* obsidian_local_rest = obsidian_obsidian_local_rest(client, NULL);
+```
+
+### Operations
+
 #### `Entity* vt->load(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
 
 Load a single entity matching the given criteria. Returns the entity, whose record `vt->data` reads, or `NULL` with `*err` set on failure.
 
 ```c
-Entity* mcp = obsidian_mcp(client, NULL);
-Entity* result = mcp->vt->load(mcp, cmap(1, "id", v_str("mcp_id")), NULL, &err);
+Entity* obsidian_local_rest = obsidian_obsidian_local_rest(client, NULL);
+Entity* result = obsidian_local_rest->vt->load(obsidian_local_rest, NULL, NULL, &err);
 if (result) {
     printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
 }
@@ -379,7 +377,7 @@ Get the entity match criteria. Pass a map to set it.
 
 #### `Entity* vt->make(Entity* e)`
 
-Create a new `Mcp` entity instance with the same options.
+Create a new `ObsidianLocalRest` entity instance with the same options.
 
 #### `const char* vt->get_name(Entity* e)`
 
@@ -434,21 +432,72 @@ Return the entity name.
 
 ---
 
+## Openapi
+
+```c
+Entity* openapi = obsidian_openapi(client, NULL);
+```
+
+### Operations
+
+#### `Entity* vt->load(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `vt->data` reads, or `NULL` with `*err` set on failure.
+
+```c
+Entity* openapi = obsidian_openapi(client, NULL);
+Entity* result = openapi->vt->load(openapi, NULL, NULL, &err);
+if (result) {
+    printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
+}
+```
+
+### Common Methods
+
+#### `voxgig_value* vt->data(Entity* e, voxgig_value* args)`
+
+Get the entity data. Pass a map to set it.
+
+#### `voxgig_value* vt->matchv(Entity* e, voxgig_value* args)`
+
+Get the entity match criteria. Pass a map to set it.
+
+#### `Entity* vt->make(Entity* e)`
+
+Create a new `Openapi` entity instance with the same options.
+
+#### `const char* vt->get_name(Entity* e)`
+
+Return the entity name.
+
+
+---
+
 ## Search
 
 ```c
 Entity* search = obsidian_search(client, NULL);
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `char*` | Yes | Path to the matching file |
+| `result` | `voxgig_value*` | Yes |  |
+
 ### Operations
 
-#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+#### `Entity** vt->list(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
 
-Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
+List entities matching the given criteria. The match is optional — pass `NULL` to list all records. Returns a `NULL`-terminated array of entities, one per record, or `NULL` with `*err` set on failure.
 
 ```c
 Entity* search = obsidian_search(client, NULL);
-Entity* result = search->vt->create(search, NULL, NULL, &err);
+Entity** results = search->vt->list(search, NULL, NULL, &err);
+for (size_t i = 0; results && results[i]; i++) {
+    printf("%s\n", voxgig_to_json(results[i]->vt->data(results[i], NULL)));
+}
 ```
 
 ### Common Methods
@@ -477,6 +526,15 @@ Return the entity name.
 ```c
 Entity* system = obsidian_system(client, NULL);
 ```
+
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `bool` | No | Is your current request authenticated? |
+| `ok` | `char*` | No | 'OK' |
+| `service` | `char*` | No | 'Obsidian Local REST API' |
+| `versions` | `voxgig_value* (map)` | No |  |
 
 ### Operations
 
@@ -573,7 +631,7 @@ Entity* vault = obsidian_vault(client, NULL);
 | --- | --- | --- | --- |
 | `content` | `char*` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `voxgig_value* (map)` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `voxgig_value* (map)` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `voxgig_value* (list)` | No |  |
 | `id` | `char*` | No |  |
 | `ifMatch` | `char*` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -582,27 +640,10 @@ Entity* vault = obsidian_vault(client, NULL);
 | `scope` | `char*` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `voxgig_value*` | Yes | The node to edit. |
 | `targetType` | `char*` | Yes | The kind of node to edit. |
-| `value` | `voxgig_value*` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `voxgig_value*` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int64_t` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
-
-#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
-
-Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
-
-```c
-Entity* vault = obsidian_vault(client, NULL);
-Entity* result = vault->vt->create(vault, cmap(5,
-    "id", v_str("example_id"),  // char*
-    "destination", v_map(),  // voxgig_value* (map)
-    "operation", v_str("example_operation"),  // char*
-    "target", v_str("example_target"),  // voxgig_value*
-    "targetType", v_str("example_targetType"))  // char*
-, NULL, &err);
-```
-
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string value holding the bytes, such as `voxgig_new_string_n`.
 
 #### `Entity** vt->list(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err)`
 
@@ -628,9 +669,34 @@ if (result) {
 }
 ```
 
+#### `Entity* vt->create(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+
+Create a new entity with the given data. Returns the created entity, or `NULL` with `*err` set on failure.
+
+```c
+Entity* vault = obsidian_vault(client, NULL);
+Entity* result = vault->vt->create(vault, cmap(4,
+    "id", v_str("example_id"),  // char*
+    "operation", v_str("example_operation"),  // char*
+    "target", v_str("example_target"),  // voxgig_value*
+    "targetType", v_str("example_targetType"))  // char*
+, NULL, &err);
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string value holding the bytes, such as `voxgig_new_string_n`.
+
+#### `Entity* vt->update(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
+
+Update an existing entity. The data must include the entity `id`. Returns the updated entity, or `NULL` with `*err` set on failure.
+
+```c
+Entity* vault = obsidian_vault(client, NULL);
+Entity* result = vault->vt->update(vault, cmap(1, "id", v_str("vault_id")), NULL, &err);
+```
+
 #### `Entity* vt->patch(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
 
-Change part of an existing entity: only the fields given are sent. The data must include the entity id. Returns the patched entity, or `NULL` with `*err` set on failure.
+Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Returns the patched entity, or `NULL` with `*err` set on failure.
 
 ```c
 Entity* vault = obsidian_vault(client, NULL);
@@ -647,15 +713,6 @@ Entity* result = vault->vt->remove(vault, cmap(1, "id", v_str("vault_id")), NULL
 if (result) {
     printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
 }
-```
-
-#### `Entity* vt->update(Entity* e, voxgig_value* reqdata, voxgig_value* ctrl, PNError** err)`
-
-Update an existing entity. The data must include the entity id. Returns the updated entity, or `NULL` with `*err` set on failure.
-
-```c
-Entity* vault = obsidian_vault(client, NULL);
-Entity* result = vault->vt->update(vault, cmap(1, "id", v_str("vault_id")), NULL, &err);
 ```
 
 ### Common Methods
@@ -697,6 +754,7 @@ Return the entity name.
 Features are activated via the `feature` option:
 
 ```c
+PNError* err = NULL;
 ObsidianSDK* client = obsidian_sdk_new(cmap(1,
     "feature", cmap(9,
         "debug", cmap(1, "active", v_bool(true)),
@@ -708,17 +766,17 @@ ObsidianSDK* client = obsidian_sdk_new(cmap(1,
         "station", cmap(1, "active", v_bool(true)),
         "test", cmap(1, "active", v_bool(true)),
         "timeout", cmap(1, "active", v_bool(true)))
-));
+), &err);
 ```
 
 
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
@@ -729,10 +787,10 @@ a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -810,6 +868,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -838,6 +897,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -869,11 +929,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -951,6 +1011,7 @@ its default unless you name it.
 
 - Wraps the transport: its place in the activation order decides what it
   sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `test`
@@ -978,10 +1039,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`

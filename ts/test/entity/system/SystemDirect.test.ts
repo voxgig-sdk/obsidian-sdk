@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('SystemDirect', async () => {
@@ -50,7 +50,7 @@ describe('SystemDirect', async () => {
 
 
     const result: any = await client.direct({
-      path: 'obsidian-local-rest-api.crt',
+      path: '/',
       method: 'GET',
       params,
       query,

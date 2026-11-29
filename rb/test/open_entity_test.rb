@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class OpenEntityTest < Minitest::Test
+class Obsidian::OpenEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -41,6 +41,15 @@ class OpenEntityTest < Minitest::Test
         return
       end
     end
+    if setup[:live] && ENV["VOXGIG_GETONLY_GUARD"] == "TRUE"
+      puts "LIVE STEP {\"id\":\"open.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /open/{filename}\"}"
+      skip("Live coverage incomplete: open.create.0 excluded (GET-only live run: needs POST /open/{filename})")
+    end
+
+    if setup[:live]
+      skip("Live coverage incomplete: the flow has no step to run")
+    end
+
     client = setup[:client]
 
     # Bootstrap entity data from existing test data.

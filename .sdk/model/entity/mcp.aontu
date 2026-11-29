@@ -65,17 +65,21 @@ main: kit: entity: mcp: {
           g: {
             header: [
               {
+                explode: false
                 k: "header"
                 n: "mcp_protocol_version"
                 or: "MCP-Protocol-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "mcp_session_id"
                 or: "Mcp-Session-Id"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
@@ -106,17 +110,21 @@ main: kit: entity: mcp: {
           g: {
             header: [
               {
+                explode: false
                 k: "header"
                 n: "mcp_protocol_version"
                 or: "MCP-Protocol-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "mcp_session_id"
                 or: "Mcp-Session-Id"
                 r: true
+                style: "simple"
                 t: "`$STRING`"
               }
             ]

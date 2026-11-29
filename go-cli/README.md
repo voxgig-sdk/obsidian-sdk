@@ -3,8 +3,8 @@
 boru-driven command-line client **and** interactive REPL for the Obsidian
 SDK. Each command line is parsed as a single [boru](https://github.com/boru-lang/boru)
 expression and evaluated against the live API; run it with no arguments to drop
-into a REPL. Built on `github.com/boru-lang/boru/eng/go` and the sibling Go SDK
-at `../go`.
+into a REPL. Built on `github.com/boru-lang/boru/eng/go` and
+the sibling Go SDK at `../go`.
 
 ## Examples
 
@@ -16,20 +16,19 @@ make build
 ./obsidian-cli --help
 
 # 3. Provide credentials once, via the environment
-export OBSIDIAN_APIKEY=sk_live_xxx
+export OBSIDIAN_APIKEY=apikey_xxx
 
 # 4. Each command line is ONE boru expression, run against the API:
-./obsidian-cli load 1 active            # {id:1} shorthand
-./obsidian-cli load '{id:1}' active       # explicit match map
-./obsidian-cli update '{name:"x"}' active
+./obsidian-cli load active
+./obsidian-cli update active
 ./obsidian-cli list command
 
 # 5. Override the API base URL for a single call
-OBSIDIAN_BASE=https://api.example.com ./obsidian-cli load 1 active
+OBSIDIAN_BASE=https://api.example.com ./obsidian-cli load active
 
 # 6. No arguments -> interactive REPL
 ./obsidian-cli
-obsidian> load 1 active
+obsidian> load active
 obsidian> /quit
 ```
 
@@ -48,14 +47,14 @@ obsidian> /quit
 2. **Set your API key** (read from the environment):
 
    ```sh
-   export OBSIDIAN_APIKEY=sk_live_xxx
+   export OBSIDIAN_APIKEY=apikey_xxx
    ```
 
 3. **Run a query.** Evaluate an boru expression against the API (or run with no
    arguments to open the REPL):
 
    ```sh
-   ./dist/*/obsidian-cli load 1 active
+   ./dist/*/obsidian-cli load active
    ```
 
 4. **Go interactive.** Run the binary with no arguments to open the REPL, then
@@ -68,17 +67,15 @@ That is the whole loop: *build → set key → evaluate boru expressions*.
 ### Load a single record
 
 ```sh
-./obsidian-cli load 1 active          # scalar shorthand for {id:1}
-./obsidian-cli load '{id:1}' active     # explicit match map
+./obsidian-cli load active
 ```
 
-The query is either a **scalar** (`1`, treated as `{id:1}`) or a **match map**
-(`{id:1}`, `{slug:"acme"}`). Quote the map so your shell passes it through intact.
+`load <entity>` needs no query for `active`, which has one record.
 
 ### Update a record
 
 ```sh
-./obsidian-cli update '{id:1,name:"new"}' active
+./obsidian-cli update active
 ```
 
 The match map carries both the selector and the new field values; the updated
@@ -89,9 +86,9 @@ record is printed back.
 Configuration is read from the environment — nothing is written to disk:
 
 ```sh
-export OBSIDIAN_APIKEY=sk_live_xxx            # API key
+export OBSIDIAN_APIKEY=apikey_xxx             # API key
 export OBSIDIAN_BASE=https://api.example.com  # optional: override the API base URL
-./obsidian-cli load 1 active
+./obsidian-cli load active
 ```
 
 Both are injectable by a secrets vault, so the key never has to be typed inline.
@@ -103,7 +100,7 @@ evaluated as its own boru expression:
 
 ```text
 $ ./obsidian-cli
-obsidian> load 1 active
+obsidian> load active
 obsidian> /help
 obsidian> /quit
 ```
@@ -117,8 +114,19 @@ make build-all   # linux/darwin/windows x amd64/arm64, under dist/<os>-<arch>/
 
 ### Discover the available entities
 
-`/help` in the REPL prints the full entity list, or see [Entities](#entities)
-below — this SDK exposes 9 entities.
+`/help` in the REPL lists the entities a word runs on, as [Entities](#entities)
+below does — this SDK exposes 10 entities.
+
+### Install with go install
+
+Once this module's release tag is on its repository, Go builds and installs the
+binary without a clone:
+
+```sh
+go install github.com/voxgig-sdk/obsidian-sdk/go-cli@latest   # -> $(go env GOPATH)/bin/go-cli
+```
+
+The binary takes the module's last path element as its name, `go-cli`.
 
 ## Reference
 
@@ -133,8 +141,8 @@ The CLI registers these boru words, each bound to the SDK:
 | `update` | `update <query> <entity>`                     | Update a record, return it     |
 
 - `<entity>` is a bareword, auto-quoted as an boru atom (e.g. `active`).
-- `<query>` is either a **Map** (`{id:1}`) or a **Scalar** (`1`, treated as
-  `{id:1}`). A scalar is always wrapped as `{id:<value>}`.
+- `<query>` is either a **Map** naming the record, or a **Scalar**, which is
+  always wrapped as `{id:<value>}`.
 
 ### Environment variables
 
@@ -173,9 +181,21 @@ Meta-commands use the `/` prefix (everything else on a line is evaluated as boru
 
 ### Entities
 
-The 9 entities this SDK exposes (any is valid as `<entity>`):
+The entities a word runs on, each with its words:
 
-active command entity1 mcp open search system tag vault
+| Entity | Words |
+|--------|-------|
+| `active` | `load`, `update` |
+| `command` | `list` |
+| `mcp` | `load` |
+| `obsidian_local_rest` | `load` |
+| `openapi` | `load` |
+| `search` | `list` |
+| `system` | `load` |
+| `tag` | `list` |
+| `vault` | `list`, `load`, `update` |
+
+The SDK's other entity, `open`, has no list, load or update.
 
 ## Explanation
 
@@ -194,6 +214,15 @@ boru registry, and `words.go` registers `list` / `load` / `update` as native
 words that dispatch on the entity atom and call the sibling Go SDK at `../go`.
 Results are unwrapped from their `Entity` wrappers to plain data before being
 printed.
+
+### How the SDK is resolved
+
+`go.mod` requires `github.com/voxgig-sdk/obsidian-sdk/go` at `v0.0.1`, the SDK's own release
+tag, with no `replace`, so `go install` and the Go module proxy can resolve it.
+`make build` first writes a `go.work`, which git ignores, that replaces the SDK
+with the sibling Go SDK at `../go`, so a local build reads the SDK
+checkout instead of the release. The release tag of this module is cut
+only once the SDK's own `v0.0.1` tag is on the repository.
 
 ### Output format
 

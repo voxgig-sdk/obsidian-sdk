@@ -30,6 +30,9 @@ class McpDirectTest extends TestCase
             $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
             return;
         }
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         $client = $setup["client"];
 
         $params = [];
@@ -39,7 +42,7 @@ class McpDirectTest extends TestCase
         }
 
         $result = $client->direct([
-            "path" => "mcp",
+            "path" => "mcp/",
             "method" => "GET",
             "params" => $params,
             "query" => $query,

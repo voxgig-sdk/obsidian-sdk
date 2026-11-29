@@ -45,15 +45,23 @@ class McpEntityTest extends TestCase
         $setup = mcp_basic_setup(null);
         // Per-op sdk-test-control.json skip.
         $_live = !empty($setup["live"]);
-        foreach (["create", "load"] as $_op) {
+        foreach (["create"] as $_op) {
             [$_shouldSkip, $_reason] = Runner::is_control_skipped("entityOp", "mcp." . $_op, $_live ? "live" : "unit");
             if ($_shouldSkip) {
                 $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
                 return;
             }
         }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"mcp.create.0","state":"excluded","attempted":false,"reason":"GET-only live run: needs POST /mcp/"}' . "\n");
+            $this->markTestSkipped('Live coverage incomplete: mcp.create.0 excluded (GET-only live run: needs POST /mcp/)');
+        }
+
         $client = $setup["client"];
 
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // CREATE
         $mcp_ref01_ent = $client->Mcp(null);
         $mcp_ref01_data = Helpers::to_map(Vs::getprop(
@@ -63,15 +71,6 @@ class McpEntityTest extends TestCase
         $mcp_ref01_data = Helpers::to_map(is_object($mcp_ref01_data_result) && method_exists($mcp_ref01_data_result, 'data_get') ? $mcp_ref01_data_result->data_get() : $mcp_ref01_data_result);
         $this->assertNotNull($mcp_ref01_data);
         $this->assertNotNull($mcp_ref01_data["id"]);
-
-        // LOAD
-        $mcp_ref01_match_dt0 = [
-            "id" => $mcp_ref01_data["id"],
-        ];
-        $mcp_ref01_data_dt0_loaded = $mcp_ref01_ent->load($mcp_ref01_match_dt0, null);
-        $mcp_ref01_data_dt0_load_result = Helpers::to_map(is_object($mcp_ref01_data_dt0_loaded) && method_exists($mcp_ref01_data_dt0_loaded, 'data_get') ? $mcp_ref01_data_dt0_loaded->data_get() : $mcp_ref01_data_dt0_loaded);
-        $this->assertNotNull($mcp_ref01_data_dt0_load_result);
-        $this->assertEquals($mcp_ref01_data_dt0_load_result["id"], $mcp_ref01_data["id"]);
 
     }
 }

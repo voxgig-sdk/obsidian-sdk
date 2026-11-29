@@ -59,7 +59,7 @@ def make_config():
           "now": "`$FUNCTION`",
           "onEntry": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "none",
       },
             "idempotency": {
@@ -81,7 +81,7 @@ def make_config():
         "optspec": {
           "keygen": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "none",
       },
             "metrics": {
@@ -90,8 +90,9 @@ def make_config():
         },
         "optspec": {
           "now": "`$FUNCTION`",
+          "sink": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "none",
       },
             "paging": {
@@ -101,6 +102,7 @@ def make_config():
           "cursorParam": "cursor",
           "firstVar": "first",
           "limitParam": "limit",
+          "next": "auto",
           "pageParam": "page",
           "startPage": 1,
         },
@@ -108,20 +110,20 @@ def make_config():
           "limit": "`$NUMBER`",
           "ops": "`$LIST`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "none",
       },
             "ratelimit": {
         "options": {
           "active": False,
-          "burst": 5,
           "rate": 5,
         },
         "optspec": {
+          "burst": "`$NUMBER`",
           "now": "`$FUNCTION`",
           "sleep": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "wrap",
       },
             "retry": {
@@ -145,7 +147,7 @@ def make_config():
           "jitter": "`$BOOLEAN`",
           "sleep": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "wrap",
       },
             "station": {
@@ -160,7 +162,7 @@ def make_config():
           "url": "",
         },
         "optspec": {},
-        "strict": False,
+        "strict": True,
         "transport": "wrap",
       },
             "test": {
@@ -171,7 +173,7 @@ def make_config():
           "entity": "`$MAP`",
           "net": "`$MAP`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "base",
       },
             "timeout": {
@@ -184,7 +186,7 @@ def make_config():
           "now": "`$FUNCTION`",
           "setTimer": "`$FUNCTION`",
         },
-        "strict": False,
+        "strict": True,
         "transport": "wrap",
       },
         },
@@ -203,9 +205,10 @@ def make_config():
             "entity": {
                 "active": {},
                 "command": {},
-                "entity1": {},
                 "mcp": {},
+                "obsidian_local_rest": {},
                 "open": {},
+                "openapi": {},
                 "search": {},
                 "system": {},
                 "tag": {},
@@ -231,7 +234,6 @@ def make_config():
             "name": "destination",
             "title": "Destination",
             "type": "`$OBJECT`",
-            "req": True,
             "short": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
           },
           {
@@ -277,7 +279,7 @@ def make_config():
             "name": "value",
             "title": "Value",
             "type": "`$ANY`",
-            "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+            "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
           },
           {
             "name": "within",
@@ -734,63 +736,6 @@ def make_config():
           "ancestors": [],
         },
       },
-      "entity1": {
-        "fields": [
-          {
-            "name": "authenticated",
-            "title": "Authenticated",
-            "type": "`$BOOLEAN`",
-            "short": "Is your current request authenticated?",
-          },
-          {
-            "name": "ok",
-            "title": "Ok",
-            "type": "`$STRING`",
-            "short": "'OK'",
-          },
-          {
-            "name": "service",
-            "title": "Service",
-            "type": "`$STRING`",
-            "short": "'Obsidian Local REST API'",
-          },
-          {
-            "name": "versions",
-            "title": "Versions",
-            "type": "`$OBJECT`",
-          },
-        ],
-        "name": "entity1",
-        "op": {
-          "load": {
-            "input": "data",
-            "name": "load",
-            "points": [
-              {
-                "kind": "http",
-                "method": "GET",
-                "orig": "/",
-                "segments": [],
-                "parts": [],
-                "rename": {},
-                "transform": {
-                  "req": "`reqdata`",
-                  "res": "`body`",
-                },
-                "args": {},
-                "select": {},
-                "response": {
-                  "kind": "json",
-                  "media": "application/json",
-                },
-              },
-            ],
-          },
-        },
-        "relations": {
-          "ancestors": [],
-        },
-      },
       "mcp": {
         "fields": [
           {
@@ -922,6 +867,41 @@ def make_config():
           "ancestors": [],
         },
       },
+      "obsidian_local_rest": {
+        "fields": [],
+        "name": "obsidian_local_rest",
+        "op": {
+          "load": {
+            "input": "data",
+            "name": "load",
+            "points": [
+              {
+                "kind": "http",
+                "method": "GET",
+                "orig": "/obsidian-local-rest-api.crt",
+                "segments": [
+                  {
+                    "lit": "obsidian-local-rest-api.crt",
+                  },
+                ],
+                "parts": [
+                  "obsidian-local-rest-api.crt",
+                ],
+                "rename": {},
+                "transform": {
+                  "req": "`reqdata`",
+                  "res": "`body`",
+                },
+                "args": {},
+                "select": {},
+              },
+            ],
+          },
+        },
+        "relations": {
+          "ancestors": [],
+        },
+      },
       "open": {
         "fields": [
           {
@@ -997,8 +977,57 @@ def make_config():
           "ancestors": [],
         },
       },
-      "search": {
+      "openapi": {
         "fields": [],
+        "name": "openapi",
+        "op": {
+          "load": {
+            "input": "data",
+            "name": "load",
+            "points": [
+              {
+                "kind": "http",
+                "method": "GET",
+                "orig": "/openapi.yaml",
+                "segments": [
+                  {
+                    "lit": "openapi.yaml",
+                  },
+                ],
+                "parts": [
+                  "openapi.yaml",
+                ],
+                "rename": {},
+                "transform": {
+                  "req": "`reqdata`",
+                  "res": "`body`",
+                },
+                "args": {},
+                "select": {},
+              },
+            ],
+          },
+        },
+        "relations": {
+          "ancestors": [],
+        },
+      },
+      "search": {
+        "fields": [
+          {
+            "name": "filename",
+            "title": "Filename",
+            "type": "`$STRING`",
+            "req": True,
+            "short": "Path to the matching file",
+          },
+          {
+            "name": "result",
+            "title": "Result",
+            "type": "`$ANY`",
+            "req": True,
+          },
+        ],
         "name": "search",
         "op": {
           "create": {
@@ -1055,6 +1084,12 @@ def make_config():
                   "media": "application/json",
                 },
               },
+            ],
+          },
+          "list": {
+            "input": "data",
+            "name": "list",
+            "points": [
               {
                 "kind": "http",
                 "method": "POST",
@@ -1091,7 +1126,31 @@ def make_config():
         },
       },
       "system": {
-        "fields": [],
+        "fields": [
+          {
+            "name": "authenticated",
+            "title": "Authenticated",
+            "type": "`$BOOLEAN`",
+            "short": "Is your current request authenticated?",
+          },
+          {
+            "name": "ok",
+            "title": "Ok",
+            "type": "`$STRING`",
+            "short": "'OK'",
+          },
+          {
+            "name": "service",
+            "title": "Service",
+            "type": "`$STRING`",
+            "short": "'Obsidian Local REST API'",
+          },
+          {
+            "name": "versions",
+            "title": "Versions",
+            "type": "`$OBJECT`",
+          },
+        ],
         "name": "system",
         "op": {
           "load": {
@@ -1101,15 +1160,9 @@ def make_config():
               {
                 "kind": "http",
                 "method": "GET",
-                "orig": "/obsidian-local-rest-api.crt",
-                "segments": [
-                  {
-                    "lit": "obsidian-local-rest-api.crt",
-                  },
-                ],
-                "parts": [
-                  "obsidian-local-rest-api.crt",
-                ],
+                "orig": "/",
+                "segments": [],
+                "parts": [],
                 "rename": {},
                 "transform": {
                   "req": "`reqdata`",
@@ -1117,26 +1170,10 @@ def make_config():
                 },
                 "args": {},
                 "select": {},
-              },
-              {
-                "kind": "http",
-                "method": "GET",
-                "orig": "/openapi.yaml",
-                "segments": [
-                  {
-                    "lit": "openapi.yaml",
-                  },
-                ],
-                "parts": [
-                  "openapi.yaml",
-                ],
-                "rename": {},
-                "transform": {
-                  "req": "`reqdata`",
-                  "res": "`body`",
+                "response": {
+                  "kind": "json",
+                  "media": "application/json",
                 },
-                "args": {},
-                "select": {},
               },
             ],
           },
@@ -1215,7 +1252,6 @@ def make_config():
             "name": "destination",
             "title": "Destination",
             "type": "`$OBJECT`",
-            "req": True,
             "short": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
           },
           {
@@ -1271,7 +1307,7 @@ def make_config():
             "name": "value",
             "title": "Value",
             "type": "`$ANY`",
-            "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+            "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
           },
           {
             "name": "within",
@@ -1516,6 +1552,7 @@ def make_config():
                   ],
                 },
                 "select": {
+                  "$action": "vault",
                   "exist": [
                     "id",
                   ],

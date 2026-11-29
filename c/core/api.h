@@ -13,18 +13,22 @@ voxgig_value* active_stream(Entity* e, const char* action, voxgig_value* args, v
 Entity* command_entity_new(ObsidianSDK* client, voxgig_value* entopts);
 Entity* obsidian_command(ObsidianSDK* client, voxgig_value* entopts);
 voxgig_value* command_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
-// Entity1 entity.
-Entity* entity1_entity_new(ObsidianSDK* client, voxgig_value* entopts);
-Entity* obsidian_entity1(ObsidianSDK* client, voxgig_value* entopts);
-voxgig_value* entity1_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
 // Mcp entity.
 Entity* mcp_entity_new(ObsidianSDK* client, voxgig_value* entopts);
 Entity* obsidian_mcp(ObsidianSDK* client, voxgig_value* entopts);
 voxgig_value* mcp_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
+// ObsidianLocalRest entity.
+Entity* obsidian_local_rest_entity_new(ObsidianSDK* client, voxgig_value* entopts);
+Entity* obsidian_obsidian_local_rest(ObsidianSDK* client, voxgig_value* entopts);
+voxgig_value* obsidian_local_rest_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
 // Open entity.
 Entity* open_entity_new(ObsidianSDK* client, voxgig_value* entopts);
 Entity* obsidian_open(ObsidianSDK* client, voxgig_value* entopts);
 voxgig_value* open_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
+// Openapi entity.
+Entity* openapi_entity_new(ObsidianSDK* client, voxgig_value* entopts);
+Entity* obsidian_openapi(ObsidianSDK* client, voxgig_value* entopts);
+voxgig_value* openapi_stream(Entity* e, const char* action, voxgig_value* args, voxgig_value* callopts, PNError** err);
 // Search entity.
 Entity* search_entity_new(ObsidianSDK* client, voxgig_value* entopts);
 Entity* obsidian_search(ObsidianSDK* client, voxgig_value* entopts);

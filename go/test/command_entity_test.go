@@ -44,7 +44,7 @@ func TestCommandEntity(t *testing.T) {
 		}
 	})
 
-	// Feature #4: the entity Stream(action, ...) method runs the op pipeline and
+	// The entity Stream(action, ...) method runs the op pipeline and
 	// returns a channel over result items. With the streaming feature active it
 	// yields the feature's incremental output; otherwise it falls back to the
 	// materialised list so Stream always yields.
@@ -199,6 +199,8 @@ func TestCommandEntity(t *testing.T) {
 				return
 			}
 		}
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"command.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /commands/{commandId}/\"}")
 		client := setup.client
 		_ = client
 
@@ -212,6 +214,41 @@ func TestCommandEntity(t *testing.T) {
 		// happen not to consume the bootstrap data (e.g. list-only flows).
 		_ = commandRef01Data
 
+		if setup.live {
+			livePace()
+		}
+		// LIST
+		commandRef01Ent := client.Command(nil)
+		commandRef01Match := map[string]any{}
+
+		commandRef01ListResult, err := commandRef01Ent.List(commandRef01Match, nil)
+		if err != nil {
+			t.Fatalf("list failed: %v", err)
+		}
+		_, commandRef01ListOk := commandRef01ListResult.([]any)
+		if !commandRef01ListOk {
+			t.Fatalf("expected list result to be an array, got %T", commandRef01ListResult)
+		}
+
+		return
+		}
+
+		client := setup.client
+		_ = client
+
+		// Bootstrap entity data from existing test data (no create step in flow).
+		commandRef01DataRaw := vs.Items(core.ToMapAny(vs.GetPath(setup.data, "existing.command")))
+		var commandRef01Data map[string]any
+		if len(commandRef01DataRaw) > 0 {
+			commandRef01Data = core.ToMapAny(commandRef01DataRaw[0][1])
+		}
+		// Discard guards against Go's unused-var check when the flow's steps
+		// happen not to consume the bootstrap data (e.g. list-only flows).
+		_ = commandRef01Data
+
+		if setup.live {
+			livePace()
+		}
 		// LIST
 		commandRef01Ent := client.Command(nil)
 		commandRef01Match := map[string]any{}
@@ -304,7 +341,7 @@ func commandBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

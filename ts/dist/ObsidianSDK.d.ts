@@ -1,8 +1,9 @@
 import { ActiveEntity } from './entity/ActiveEntity';
 import { CommandEntity } from './entity/CommandEntity';
-import { Entity1Entity } from './entity/Entity1Entity';
 import { McpEntity } from './entity/McpEntity';
+import { ObsidianLocalRestEntity } from './entity/ObsidianLocalRestEntity';
 import { OpenEntity } from './entity/OpenEntity';
+import { OpenapiEntity } from './entity/OpenapiEntity';
 import { SearchEntity } from './entity/SearchEntity';
 import { SystemEntity } from './entity/SystemEntity';
 import { TagEntity } from './entity/TagEntity';
@@ -43,9 +44,10 @@ declare class ObsidianSDK {
     graphql(query: string, variables?: any, ctrl?: any): Promise<any>;
     Active(entopts?: Record<string, any>): ActiveEntity;
     Command(entopts?: Record<string, any>): CommandEntity;
-    Entity1(entopts?: Record<string, any>): Entity1Entity;
     Mcp(entopts?: Record<string, any>): McpEntity;
+    ObsidianLocalRest(entopts?: Record<string, any>): ObsidianLocalRestEntity;
     Open(entopts?: Record<string, any>): OpenEntity;
+    Openapi(entopts?: Record<string, any>): OpenapiEntity;
     Search(entopts?: Record<string, any>): SearchEntity;
     System(entopts?: Record<string, any>): SystemEntity;
     Tag(entopts?: Record<string, any>): TagEntity;

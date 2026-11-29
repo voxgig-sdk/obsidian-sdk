@@ -24,6 +24,7 @@ class ActiveDirectTest < Minitest::Test
       skip(_reason || "skipped via sdk-test-control.json")
       return
     end
+    Runner.live_pace if setup[:live]
     client = setup[:client]
 
     params = {}
@@ -33,7 +34,7 @@ class ActiveDirectTest < Minitest::Test
     end
 
     result = client.direct({
-      "path" => "active",
+      "path" => "active/",
       "method" => "GET",
       "params" => params,
       "query" => query,

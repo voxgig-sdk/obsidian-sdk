@@ -46,13 +46,19 @@ class TestMcpEntity:
         # multiple ops; skipping any one skips the whole flow (steps depend
         # on each other).
         _live = setup.get("live", False)
-        for _op in ["create", "load"]:
+        for _op in ["create"]:
             _skip, _reason = runner.is_control_skipped("entityOp", "mcp." + _op, "live" if _live else "unit")
             if _skip:
                 pytest.skip(_reason or "skipped via sdk-test-control.json")
                 return
+        if setup["live"] and os.environ.get("VOXGIG_GETONLY_GUARD") == "TRUE":
+            print("LIVE STEP {\"id\":\"mcp.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /mcp/\"}")
+            pytest.skip("Live coverage incomplete: mcp.create.0 excluded (GET-only live run: needs POST /mcp/)")
+
         client = setup["client"]
 
+        if setup["live"]:
+            runner.live_pace()
         # CREATE
         mcp_ref01_ent = client.Mcp(None)
         mcp_ref01_data = helpers.to_map(vs.getprop(
@@ -61,15 +67,6 @@ class TestMcpEntity:
         mcp_ref01_data = helpers.to_map(runner.entity_data(mcp_ref01_ent.create(mcp_ref01_data, None)))
         assert mcp_ref01_data is not None
         assert mcp_ref01_data["id"] is not None
-
-        # LOAD
-        mcp_ref01_match_dt0 = {
-            "id": mcp_ref01_data["id"],
-        }
-        mcp_ref01_data_dt0_loaded = mcp_ref01_ent.load(mcp_ref01_match_dt0, None)
-        mcp_ref01_data_dt0_load_result = helpers.to_map(runner.entity_data(mcp_ref01_data_dt0_loaded))
-        assert mcp_ref01_data_dt0_load_result is not None
-        assert mcp_ref01_data_dt0_load_result["id"] == mcp_ref01_data["id"]
 
 
 

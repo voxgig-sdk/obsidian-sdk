@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class SystemEntityTest < Minitest::Test
+class Obsidian::SystemEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -16,6 +16,18 @@ class SystemEntityTest < Minitest::Test
     testsdk = ObsidianSDK.test(nil, nil)
     ent = testsdk.System(nil)
     assert !ent.nil?
+  end
+
+  def test_validate
+    cfg = ObsidianConfig.shared_config
+    unless cfg["feature"].is_a?(Hash) && cfg["feature"].key?("validate")
+      skip("feature not present in this SDK: validate")
+    end
+    client = ObsidianSDK.test(nil, { "feature" => { "validate" => { "active" => true } } })
+    err = assert_raises(StandardError) do
+      client.System(nil).load({ "authenticated" => "x" }, nil)
+    end
+    assert_equal "validate_failed", err.code
   end
 
   def test_basic_flow
@@ -39,6 +51,7 @@ class SystemEntityTest < Minitest::Test
       system_ref01_data = Helpers.to_map(system_ref01_data_raw[0][1])
     end
 
+    Runner.live_pace if setup[:live]
     # LOAD
     system_ref01_ent = client.System(nil)
     system_ref01_match_dt0 = {}

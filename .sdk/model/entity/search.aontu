@@ -4,6 +4,27 @@ main: kit: entity: search: {
 
   alias: field: {}
 
+  fields: {
+    filename: {
+      h: "Filename"
+      n: "filename"
+      r: true
+      sh: "Path to the matching file"
+      t: "`$STRING`"
+    }
+    result: {
+      h: "Result"
+      n: "result"
+      r: true
+      t: "`$ANY`"
+      union: {
+        branches: 5
+        count: 1
+        depth: 0
+      }
+    }
+  }
+
   name: "search"
   op: {
     create: {
@@ -19,17 +40,21 @@ main: kit: entity: search: {
             query: [
               {
                 ex: 100
+                explode: true
                 k: "query"
                 n: "context_length"
                 or: "contextLength"
                 r: false
+                style: "form"
                 t: "`$NUMBER`"
               }
               {
+                explode: true
                 k: "query"
                 n: "query"
                 or: "query"
                 r: true
+                style: "form"
                 t: "`$STRING`"
               }
             ]
@@ -59,6 +84,11 @@ main: kit: entity: search: {
             res: "`body`"
           }
         }
+      ]
+    }
+    list: {
+      name: "list"
+      points: [
         {
           bf: false
           co: {
@@ -88,9 +118,6 @@ main: kit: entity: search: {
         }
       ]
     }
-  }
-
-  fields: {
   }
 
 

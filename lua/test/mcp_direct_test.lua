@@ -28,6 +28,9 @@ describe("McpDirect", function()
       pending(_reason or "skipped via sdk-test-control.json")
       return
     end
+    if setup.live then
+      runner.live_pace()
+    end
     local client = setup.client
 
     local params = {}
@@ -37,7 +40,7 @@ describe("McpDirect", function()
     end
 
     local result, err = client:direct({
-      path = "mcp",
+      path = "mcp/",
       method = "GET",
       params = params,
       query = query,

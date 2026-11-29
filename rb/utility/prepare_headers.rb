@@ -6,11 +6,11 @@ module ObsidianUtilities
   # The form style of a cookie parameter: a list repeats the name, a map sends
   # its own keys, and every value is percent-encoded.
   def self.cookie_pair(wire, val)
-    esc = ->(v) { VoxgigStruct.escurl(VoxgigStruct.stringify(v)) }
-    pairs = if VoxgigStruct.islist(val)
+    esc = ->(v) { ObsidianStruct.escurl(ObsidianStruct.stringify(v)) }
+    pairs = if ObsidianStruct.islist(val)
       val.map { |item| "#{wire}=#{esc.call(item)}" }
-    elsif VoxgigStruct.ismap(val)
-      VoxgigStruct.keysof(val).map { |key| "#{VoxgigStruct.escurl(key)}=#{esc.call(val[key])}" }
+    elsif ObsidianStruct.ismap(val)
+      ObsidianStruct.keysof(val).map { |key| "#{ObsidianStruct.escurl(key)}=#{esc.call(val[key])}" }
     else
       ["#{wire}=#{esc.call(val)}"]
     end
@@ -18,8 +18,8 @@ module ObsidianUtilities
   end
   PrepareHeaders = ->(ctx) {
     options = ctx.client.options_map
-    headers = VoxgigStruct.getprop(options, "headers")
-    out = headers ? VoxgigStruct.clone(headers) : {}
+    headers = ObsidianStruct.getprop(options, "headers")
+    out = headers ? ObsidianStruct.clone(headers) : {}
     out = {} unless out.is_a?(Hash)
     out = ObsidianUtilities.media_headers(ctx.point, out)
     # A header argument replaces a default of the same name, whatever its case.
@@ -27,7 +27,7 @@ module ObsidianUtilities
       next if val.nil?
       wire = orig.downcase
       out.delete_if { |k, _| k.is_a?(String) && k.downcase == wire }
-      out[wire] = VoxgigStruct.stringify(val)
+      out[wire] = ObsidianStruct.stringify(val)
     end
     # A cookie argument travels in the cookie header, form serialized and
     # percent-encoded, replacing a cookie of the same name among those the
@@ -35,7 +35,7 @@ module ObsidianUtilities
     sent = ObsidianUtilities.call_args(ctx, "cookie").reject { |_name, _orig, val| val.nil? }
     unless sent.empty?
       names = sent.flat_map do |_name, orig, val|
-        VoxgigStruct.ismap(val) ? VoxgigStruct.keysof(val).map { |k| VoxgigStruct.escurl(k) } : [orig]
+        ObsidianStruct.ismap(val) ? ObsidianStruct.keysof(val).map { |k| ObsidianStruct.escurl(k) } : [orig]
       end
       kept = []
       out.keys.select { |k| k.is_a?(String) && k.downcase == "cookie" }.each do |k|

@@ -1,6 +1,7 @@
 # Mcp direct test
 
 import json
+import os
 import pytest
 
 from obsidian_sdk.utility.voxgig_struct import voxgig_struct as vs
@@ -29,6 +30,8 @@ class TestMcpDirect:
         if _skip:
             pytest.skip(_reason or "skipped via sdk-test-control.json")
             return
+        if setup["live"]:
+            runner.live_pace()
         client = setup["client"]
 
         params = {}
@@ -39,7 +42,7 @@ class TestMcpDirect:
             pass
 
         result = client.direct({
-            "path": "mcp",
+            "path": "mcp/",
             "method": "GET",
             "params": params,
             "query": query,

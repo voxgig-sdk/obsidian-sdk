@@ -22,6 +22,17 @@ describe("SystemEntity", function()
     assert.is_not_nil(ent)
   end)
 
+  it("should refuse an invalid request", function()
+    local config = require("config_shared")()
+    if type(config.feature) ~= "table" or config.feature.validate == nil then
+      pending("feature not present in this SDK: validate")
+      return
+    end
+    local client = sdk.test(nil, { feature = { validate = { active = true } } })
+    local _, err = client:System(nil):load({ ["authenticated"] = "x" }, nil)
+    assert.are.equal("validate_failed", type(err) == "table" and err.code or nil)
+  end)
+
   it("should run basic flow", function()
     local setup = system_basic_setup(nil)
     -- Per-op sdk-test-control.json skip.
@@ -43,6 +54,9 @@ describe("SystemEntity", function()
       system_ref01_data = helpers.to_map(system_ref01_data_raw[1][2])
     end
 
+    if setup.live then
+      runner.live_pace()
+    end
     -- LOAD
     local system_ref01_ent = client:System(nil)
     local system_ref01_match_dt0 = {}

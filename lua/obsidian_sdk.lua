@@ -108,29 +108,63 @@ function ObsidianSDK.new(options)
 
   -- Add features in the resolved order (make_options puts an explicit list
   -- order first, else defaults to test-first). Ordering matters: the `test`
-  -- feature installs the base mock transport and the transport features
-  -- (retry/cache/netsim/proxy/ratelimit) wrap whatever is current, so `test`
+  -- feature installs the base mock transport and the features whose model
+  -- declares `transport: 'wrap'` wrap whatever is current, so `test`
   -- must be added before them to sit at the base of the chain.
   local feature_opts = helpers.to_map(vs.getprop(self.options, "feature"))
+  local function active(fname)
+    local fopts = feature_opts ~= nil and helpers.to_map(feature_opts[fname]) or nil
+    return fopts ~= nil and fopts["active"] == true
+  end
+  local extend = {}
+  local given = vs.getprop(self.options, "extend")
+  if type(given) == "table" then
+    for _, f in ipairs(given) do
+      if type(f) == "table" and type(f.get_name) == "function" then
+        table.insert(extend, f)
+      end
+    end
+  end
+  local placed = {}
   if feature_opts ~= nil then
     local featureorder = vs.getpath(self.options, "__derived__.featureorder")
     if type(featureorder) == "table" then
       for _, fname in ipairs(featureorder) do
-        local fopts = helpers.to_map(feature_opts[fname])
-        if fopts ~= nil and fopts["active"] == true then
-          utility.feature_add(self._rootctx, _make_feature(fname))
+        if active(fname) then
+          -- An active name with no generated class is legal when an
+          -- extend-supplied instance carries that name (station's adopt
+          -- path): the instance takes the slot the order gives its name.
+          local carried = nil
+          if features_factory[fname] == nil then
+            for _, f in ipairs(extend) do
+              if f:get_name() == fname then
+                carried = f
+                break
+              end
+            end
+          end
+          if carried ~= nil then
+            placed[carried] = true
+            utility.feature_add(self._rootctx, carried)
+          else
+            utility.feature_add(self._rootctx, _make_feature(fname))
+          end
         end
       end
     end
   end
 
-  -- Add extension features.
-  local extend = vs.getprop(self.options, "extend")
-  if type(extend) == "table" then
-    for _, f in ipairs(extend) do
-      if type(f) == "table" and type(f.get_name) == "function" then
-        utility.feature_add(self._rootctx, f)
-      end
+  -- An extend feature is active by its option, else by its own flag.
+  local function ext_active(f)
+    local fopts = feature_opts ~= nil and helpers.to_map(feature_opts[f:get_name()]) or nil
+    if fopts ~= nil and fopts["active"] ~= nil then
+      return fopts["active"] == true
+    end
+    return f.active == true
+  end
+  for _, f in ipairs(extend) do
+    if not placed[f] and ext_active(f) then
+      utility.feature_add(self._rootctx, f)
     end
   end
 
@@ -151,7 +185,7 @@ function ObsidianSDK.new(options)
 
   utility.feature_hook(self._rootctx, "PostConstruct")
 
-    -- feature: debug
+  -- feature: debug
   -- feature: idempotency
   -- feature: metrics
   -- feature: paging
@@ -160,7 +194,6 @@ function ObsidianSDK.new(options)
   -- feature: station
   -- feature: test
   -- feature: timeout
-
 
   return self
 end
@@ -244,6 +277,20 @@ function ObsidianSDK:prepare(fetchargs)
     for k, v in pairs(uh) do
       ctx.spec.headers[k] = v
     end
+  end
+
+  -- A raw request has no point to declare its response type, so it asks
+  -- for the JSON it reads: an API that negotiates on Accept otherwise
+  -- answers in its own default format. A caller's own accept wins.
+  local has_accept = false
+  for k, _ in pairs(ctx.spec.headers) do
+    if string.lower(tostring(k)) == "accept" then
+      has_accept = true
+      break
+    end
+  end
+  if not has_accept then
+    ctx.spec.headers["accept"] = "application/json"
   end
 
   local _, err = utility.prepare_auth(ctx)
@@ -380,8 +427,8 @@ end
 -- a top-level `errors` array, so status alone would report a failed query as
 -- ok.
 --
--- NOTE: like direct, this bypasses the feature pipeline — no retry, ratelimit
--- or paging features apply.
+-- NOTE: like direct, this bypasses the feature pipeline: no feature hook runs
+-- on this path.
 function ObsidianSDK:graphql(query, variables, ctrl)
   if not self:_op_allowed("graphql") then
     return self:_op_denied("graphql"), nil
@@ -451,20 +498,6 @@ function ObsidianSDK:Command(data)
 end
 
 
--- Idiomatic facade: client:Entity1():list() / client:Entity1():load({ id = ... })
--- Entity access is capitalised (PascalCase) for parity with the other SDKs.
-function ObsidianSDK:Entity1(data)
-  local EntityMod = require("entity.entity1_entity")
-  if data == nil then
-    if self._entity1 == nil then
-      self._entity1 = EntityMod.new(self, nil)
-    end
-    return self._entity1
-  end
-  return EntityMod.new(self, data)
-end
-
-
 -- Idiomatic facade: client:Mcp():list() / client:Mcp():load({ id = ... })
 -- Entity access is capitalised (PascalCase) for parity with the other SDKs.
 function ObsidianSDK:Mcp(data)
@@ -479,6 +512,20 @@ function ObsidianSDK:Mcp(data)
 end
 
 
+-- Idiomatic facade: client:ObsidianLocalRest():list() / client:ObsidianLocalRest():load({ id = ... })
+-- Entity access is capitalised (PascalCase) for parity with the other SDKs.
+function ObsidianSDK:ObsidianLocalRest(data)
+  local EntityMod = require("entity.obsidian_local_rest_entity")
+  if data == nil then
+    if self._obsidian_local_rest == nil then
+      self._obsidian_local_rest = EntityMod.new(self, nil)
+    end
+    return self._obsidian_local_rest
+  end
+  return EntityMod.new(self, data)
+end
+
+
 -- Idiomatic facade: client:Open():list() / client:Open():load({ id = ... })
 -- Entity access is capitalised (PascalCase) for parity with the other SDKs.
 function ObsidianSDK:Open(data)
@@ -488,6 +535,20 @@ function ObsidianSDK:Open(data)
       self._open = EntityMod.new(self, nil)
     end
     return self._open
+  end
+  return EntityMod.new(self, data)
+end
+
+
+-- Idiomatic facade: client:Openapi():list() / client:Openapi():load({ id = ... })
+-- Entity access is capitalised (PascalCase) for parity with the other SDKs.
+function ObsidianSDK:Openapi(data)
+  local EntityMod = require("entity.openapi_entity")
+  if data == nil then
+    if self._openapi == nil then
+      self._openapi = EntityMod.new(self, nil)
+    end
+    return self._openapi
   end
   return EntityMod.new(self, data)
 end

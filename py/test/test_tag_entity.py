@@ -48,7 +48,7 @@ class TestTagEntity:
         assert ent is not None
 
     def test_should_stream(self):
-        # Feature #4: the entity stream(action, ...) method runs the op
+        # The entity stream(action, ...) method runs the op
         # pipeline and yields result items. With the streaming feature active
         # it yields the feature's incremental output; otherwise it falls back
         # to the materialised list so stream always yields.
@@ -114,6 +114,16 @@ class TestTagEntity:
         assert client.Tag(None).list(None, {"throw": False}) is None
         assert fired < hook.unexpected
 
+    def test_should_validate_each_listed_record(self):
+        if "validate" not in (shared_config().get("feature") or {}):
+            pytest.skip("feature not present in this SDK: validate")
+        opts = {"feature": {"validate": {"active": True, "request": False, "response": True}}}
+        listed = ObsidianSDK.test({"entity": {"tag": {"v1": {}}}}, opts).Tag(None).list(None, None)
+        assert ["v1"] == [ent.data_get().get("id") for ent in listed]
+        with pytest.raises(Exception) as err:
+            ObsidianSDK.test({"entity": {"tag": {"v1": {"count": "x"}}}}, opts).Tag(None).list(None, None)
+        assert "validate_failed" == getattr(err.value, "code", None)
+
     def test_should_refuse_an_invalid_request(self):
         if "validate" not in (shared_config().get("feature") or {}):
             pytest.skip("feature not present in this SDK: validate")
@@ -143,6 +153,8 @@ class TestTagEntity:
         if len(tag_ref01_data_raw) > 0:
             tag_ref01_data = helpers.to_map(tag_ref01_data_raw[0][1])
 
+        if setup["live"]:
+            runner.live_pace()
         # LIST
         tag_ref01_ent = client.Tag(None)
         tag_ref01_match = {}

@@ -54,7 +54,7 @@ func TestActiveEntity(t *testing.T) {
 		if setup.live {
 			_mode = "live"
 		}
-		for _, _op := range []string{"create", "update", "load", "remove"} {
+		for _, _op := range []string{"patch", "load"} {
 			if _shouldSkip, _reason := isControlSkipped("entityOp", "active." + _op, _mode); _shouldSkip {
 				if _reason == "" {
 					_reason = "skipped via sdk-test-control.json"
@@ -63,44 +63,26 @@ func TestActiveEntity(t *testing.T) {
 				return
 			}
 		}
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"active.patch.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /active/\"}")
 		client := setup.client
 		_ = client
 
-		// CREATE
-		activeRef01Ent := client.Active(nil)
-		activeRef01Data := core.ToMapAny(vs.GetProp(
-			vs.GetPath(setup.data, []any{"new", "active"}), "active_ref01"))
+		// Bootstrap entity data from existing test data (no create step in flow).
+		activeRef01DataRaw := vs.Items(core.ToMapAny(vs.GetPath(setup.data, "existing.active")))
+		var activeRef01Data map[string]any
+		if len(activeRef01DataRaw) > 0 {
+			activeRef01Data = core.ToMapAny(activeRef01DataRaw[0][1])
+		}
+		// Discard guards against Go's unused-var check when the flow's steps
+		// happen not to consume the bootstrap data (e.g. list-only flows).
+		_ = activeRef01Data
 
-		activeRef01DataResult, err := activeRef01Ent.Create(activeRef01Data, nil)
-		if err != nil {
-			t.Fatalf("create failed: %v", err)
+		if setup.live {
+			livePace()
 		}
-		activeRef01Data = core.ToMapAny(entityData(activeRef01DataResult))
-		if activeRef01Data == nil {
-			t.Fatal("expected create result to be a map")
-		}
-
-		// UPDATE
-		activeRef01DataUp0Up := map[string]any{
-		}
-
-		activeRef01MarkdefUp0Name := "content"
-		activeRef01MarkdefUp0Value := fmt.Sprintf("Mark01-active_ref01_%d", setup.now)
-		activeRef01DataUp0Up[activeRef01MarkdefUp0Name] = activeRef01MarkdefUp0Value
-
-		activeRef01ResdataUp0Result, err := activeRef01Ent.Update(activeRef01DataUp0Up, nil)
-		if err != nil {
-			t.Fatalf("update failed: %v", err)
-		}
-		activeRef01ResdataUp0 := core.ToMapAny(entityData(activeRef01ResdataUp0Result))
-		if activeRef01ResdataUp0 == nil {
-			t.Fatal("expected update result to be a map")
-		}
-		if activeRef01ResdataUp0[activeRef01MarkdefUp0Name] != activeRef01MarkdefUp0Value {
-			t.Fatalf("expected %s to be updated, got %v", activeRef01MarkdefUp0Name, activeRef01ResdataUp0[activeRef01MarkdefUp0Name])
-		}
-
 		// LOAD
+		activeRef01Ent := client.Active(nil)
 		activeRef01MatchDt0 := map[string]any{}
 		activeRef01DataDt0Loaded, err := activeRef01Ent.Load(activeRef01MatchDt0, nil)
 		if err != nil {
@@ -110,6 +92,58 @@ func TestActiveEntity(t *testing.T) {
 			t.Fatal("expected load result to be non-nil")
 		}
 
+		return
+		}
+
+		client := setup.client
+		_ = client
+
+		// Bootstrap entity data from existing test data (no create step in flow).
+		activeRef01DataRaw := vs.Items(core.ToMapAny(vs.GetPath(setup.data, "existing.active")))
+		var activeRef01Data map[string]any
+		if len(activeRef01DataRaw) > 0 {
+			activeRef01Data = core.ToMapAny(activeRef01DataRaw[0][1])
+		}
+		// Discard guards against Go's unused-var check when the flow's steps
+		// happen not to consume the bootstrap data (e.g. list-only flows).
+		_ = activeRef01Data
+
+		if setup.live {
+			livePace()
+		}
+		// PATCH
+		activeRef01Ent := client.Active(nil)
+		activeRef01DataPt0Up := map[string]any{
+		}
+
+		activeRef01MarkdefPt0Name := "content"
+		activeRef01MarkdefPt0Value := fmt.Sprintf("Mark01-active_ref01_%d", setup.now)
+		activeRef01DataPt0Up[activeRef01MarkdefPt0Name] = activeRef01MarkdefPt0Value
+
+		activeRef01ResdataPt0Result, err := activeRef01Ent.Patch(activeRef01DataPt0Up, nil)
+		if err != nil {
+			t.Fatalf("patch failed: %v", err)
+		}
+		activeRef01ResdataPt0 := core.ToMapAny(entityData(activeRef01ResdataPt0Result))
+		if activeRef01ResdataPt0 == nil {
+			t.Fatal("expected patch result to be a map")
+		}
+		if activeRef01ResdataPt0[activeRef01MarkdefPt0Name] != activeRef01MarkdefPt0Value {
+			t.Fatalf("expected %s to be updated, got %v", activeRef01MarkdefPt0Name, activeRef01ResdataPt0[activeRef01MarkdefPt0Name])
+		}
+
+		if setup.live {
+			livePace()
+		}
+		// LOAD
+		activeRef01MatchDt0 := map[string]any{}
+		activeRef01DataDt0Loaded, err := activeRef01Ent.Load(activeRef01MatchDt0, nil)
+		if err != nil {
+			t.Fatalf("load failed: %v", err)
+		}
+		if activeRef01DataDt0Loaded == nil {
+			t.Fatal("expected load result to be non-nil")
+		}
 
 	})
 }
@@ -190,7 +224,7 @@ func activeBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

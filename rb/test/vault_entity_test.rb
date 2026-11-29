@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class VaultEntityTest < Minitest::Test
+class Obsidian::VaultEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -36,7 +36,7 @@ class VaultEntityTest < Minitest::Test
     end
   end
 
-  # Feature #4: the entity stream(action, ...) method runs the op pipeline and
+  # The entity stream(action, ...) method runs the op pipeline and
   # returns an Enumerator over result items. With the streaming feature active
   # it yields the feature's incremental output; otherwise it falls back to the
   # materialised list so stream always yields.
@@ -134,6 +134,20 @@ class VaultEntityTest < Minitest::Test
     assert_operator hook.unexpected, :>, fired
   end
 
+  def test_validate_list_response
+    cfg = ObsidianConfig.shared_config
+    unless cfg["feature"].is_a?(Hash) && cfg["feature"].key?("validate")
+      skip("feature not present in this SDK: validate")
+    end
+    opts = { "feature" => { "validate" => { "active" => true, "request" => false, "response" => true } } }
+    listed = ObsidianSDK.test({ "entity" => { "vault" => { "v1" => { "operation" => "x", "target" => "x", "targetType" => "x", "value" => "x" } } } }, opts).Vault(nil).list(nil, nil)
+    assert_equal ["v1"], listed.map { |ent| ent.data_get["id"] }
+    err = assert_raises(StandardError) do
+      ObsidianSDK.test({ "entity" => { "vault" => { "v1" => { "operation" => "x", "target" => "x", "targetType" => "x", "value" => "x", "content" => 1 } } } }, opts).Vault(nil).list(nil, nil)
+    end
+    assert_equal "validate_failed", err.code
+  end
+
   def test_validate
     cfg = ObsidianConfig.shared_config
     unless cfg["feature"].is_a?(Hash) && cfg["feature"].key?("validate")
@@ -150,13 +164,53 @@ class VaultEntityTest < Minitest::Test
     setup = vault_basic_setup(nil)
     # Per-op sdk-test-control.json skip.
     _live = setup[:live] || false
-    ["list", "update", "load", "remove"].each do |_op|
+    ["list", "patch", "load"].each do |_op|
       _should_skip, _reason = Runner.is_control_skipped("entityOp", "vault." + _op, _live ? "live" : "unit")
       if _should_skip
         skip(_reason || "skipped via sdk-test-control.json")
         return
       end
     end
+    if setup[:live] && ENV["VOXGIG_GETONLY_GUARD"] == "TRUE"
+      puts "LIVE STEP {\"id\":\"vault.patch.1\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /vault/{filename}\"}"
+    client = setup[:client]
+    if setup[:live]
+      _live_id = setup[:synthetic_only] ? nil : setup[:idmap]["vault01"]
+      Runner.live_pace
+      Runner.live_existing(setup, LIVE_STRICT, "vault", "id", _live_id) do
+        client.Vault(nil).list({}, nil)
+      end
+    end
+
+    # Bootstrap entity data from existing test data.
+    vault_ref01_data_raw = Vs.items(Helpers.to_map(
+      Vs.getpath(setup[:data], "existing.vault")))
+    vault_ref01_data = nil
+    if vault_ref01_data_raw.length > 0
+      vault_ref01_data = Helpers.to_map(vault_ref01_data_raw[0][1])
+    end
+
+    Runner.live_pace if setup[:live]
+    # LIST
+    vault_ref01_ent = client.Vault(nil)
+    vault_ref01_match = {}
+
+    vault_ref01_list_result = vault_ref01_ent.list(vault_ref01_match, nil)
+    assert vault_ref01_list_result.is_a?(Array)
+
+    Runner.live_pace if setup[:live]
+    # LOAD
+    vault_ref01_match_dt0 = {
+      "id" => vault_ref01_data["id"],
+    }
+    vault_ref01_data_dt0_loaded = vault_ref01_ent.load(vault_ref01_match_dt0, nil)
+    vault_ref01_data_dt0_load_result = Helpers.to_map(vault_ref01_data_dt0_loaded.respond_to?(:data_get) ? vault_ref01_data_dt0_loaded.data_get : vault_ref01_data_dt0_loaded)
+    assert !vault_ref01_data_dt0_load_result.nil?
+    assert Runner.live_same_id(vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"]) unless setup[:live]
+
+      return
+    end
+
     if setup[:live]
       Runner.live_miss(LIVE_STRICT, "Live entity test blocked: " + "the flow updates a vault record it did not create")
     end
@@ -170,6 +224,7 @@ class VaultEntityTest < Minitest::Test
       vault_ref01_data = Helpers.to_map(vault_ref01_data_raw[0][1])
     end
 
+    Runner.live_pace if setup[:live]
     # LIST
     vault_ref01_ent = client.Vault(nil)
     vault_ref01_match = {}
@@ -177,21 +232,23 @@ class VaultEntityTest < Minitest::Test
     vault_ref01_list_result = vault_ref01_ent.list(vault_ref01_match, nil)
     assert vault_ref01_list_result.is_a?(Array)
 
-    # UPDATE
-    vault_ref01_data_up0_up = {
+    Runner.live_pace if setup[:live]
+    # PATCH
+    vault_ref01_data_pt0_up = {
       "id" => vault_ref01_data["id"],
     }
 
-    vault_ref01_markdef_up0_name = "content"
-    vault_ref01_markdef_up0_value = "Mark01-vault_ref01_#{setup[:now]}"
-    vault_ref01_data_up0_up[vault_ref01_markdef_up0_name] = vault_ref01_markdef_up0_value
+    vault_ref01_markdef_pt0_name = "content"
+    vault_ref01_markdef_pt0_value = "Mark01-vault_ref01_#{setup[:now]}"
+    vault_ref01_data_pt0_up[vault_ref01_markdef_pt0_name] = vault_ref01_markdef_pt0_value
 
-    vault_ref01_resdata_up0_result = vault_ref01_ent.update(vault_ref01_data_up0_up, nil)
-    vault_ref01_resdata_up0 = Helpers.to_map(vault_ref01_resdata_up0_result.respond_to?(:data_get) ? vault_ref01_resdata_up0_result.data_get : vault_ref01_resdata_up0_result)
-    assert !vault_ref01_resdata_up0.nil?
-    assert_equal vault_ref01_resdata_up0["id"], vault_ref01_data_up0_up["id"]
-    assert_equal vault_ref01_resdata_up0[vault_ref01_markdef_up0_name], vault_ref01_markdef_up0_value
+    vault_ref01_resdata_pt0_result = vault_ref01_ent.patch(vault_ref01_data_pt0_up, nil)
+    vault_ref01_resdata_pt0 = Helpers.to_map(vault_ref01_resdata_pt0_result.respond_to?(:data_get) ? vault_ref01_resdata_pt0_result.data_get : vault_ref01_resdata_pt0_result)
+    assert !vault_ref01_resdata_pt0.nil?
+    assert Runner.live_same_id(vault_ref01_resdata_pt0["id"], vault_ref01_data_pt0_up["id"]) unless setup[:live]
+    assert_equal vault_ref01_resdata_pt0[vault_ref01_markdef_pt0_name], vault_ref01_markdef_pt0_value
 
+    Runner.live_pace if setup[:live]
     # LOAD
     vault_ref01_match_dt0 = {
       "id" => vault_ref01_data["id"],
@@ -199,7 +256,7 @@ class VaultEntityTest < Minitest::Test
     vault_ref01_data_dt0_loaded = vault_ref01_ent.load(vault_ref01_match_dt0, nil)
     vault_ref01_data_dt0_load_result = Helpers.to_map(vault_ref01_data_dt0_loaded.respond_to?(:data_get) ? vault_ref01_data_dt0_loaded.data_get : vault_ref01_data_dt0_loaded)
     assert !vault_ref01_data_dt0_load_result.nil?
-    assert_equal vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"]
+    assert Runner.live_same_id(vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"]) unless setup[:live]
 
   end
 end

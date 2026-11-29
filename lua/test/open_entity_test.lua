@@ -44,6 +44,17 @@ describe("OpenEntity", function()
         return
       end
     end
+    if setup.live and os.getenv("VOXGIG_GETONLY_GUARD") == "TRUE" then
+      print("LIVE STEP {\"id\":\"open.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /open/{filename}\"}")
+      pending("Live coverage incomplete: open.create.0 excluded (GET-only live run: needs POST /open/{filename})")
+      return
+    end
+
+    if setup.live then
+      pending("Live coverage incomplete: the flow has no step to run")
+      return
+    end
+
     local client = setup.client
 
     -- Bootstrap entity data from existing test data.

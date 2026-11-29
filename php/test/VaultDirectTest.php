@@ -33,14 +33,19 @@ class VaultDirectTest extends TestCase
             $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
             return;
         }
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         $client = $setup["client"];
 
         $params = [];
+        $query = [];
 
         $result = $client->direct([
-            "path" => "vault",
+            "path" => "vault/",
             "method" => "GET",
             "params" => $params,
+            "query" => $query,
         ]);
         if ($setup["live"]) {
             if (!self::liveOk($result)) {
@@ -68,13 +73,16 @@ class VaultDirectTest extends TestCase
             $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
             return;
         }
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         $client = $setup["client"];
 
         $params = [];
         $query = [];
         if ($setup["live"]) {
             $list_result = $client->direct([
-                "path" => "vault",
+                "path" => "vault/",
                 "method" => "GET",
                 "params" => [],
             ]);
@@ -89,7 +97,7 @@ class VaultDirectTest extends TestCase
                 Runner::live_empty("The account has no vault record to load");
             }
             $first = is_array($records[0]) ? $records[0] : [];
-            $found = $first["id"] ?? $first["id"] ?? null;
+            $found = $first["id"] ?? null;
             if (null === $found) {
                 Runner::live_miss(self::LIVE_STRICT, "Live load blocked: discovery returned no usable identity");
             }

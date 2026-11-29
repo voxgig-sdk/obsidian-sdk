@@ -7,6 +7,7 @@ main: kit: flow: BasicVaultFlow:
   name: "BasicVaultFlow",
   step: [
     {
+      a: false,
       i: {
         ref: "vault_ref01"
       }
@@ -31,6 +32,7 @@ main: kit: flow: BasicVaultFlow:
     }
 
     {
+      a: false,
       i: {
         ref: "vault_ref01",
         srcdatavar: "vault_ref01_data",
@@ -39,6 +41,25 @@ main: kit: flow: BasicVaultFlow:
       }
 
       o: "update",
+      s: [
+        {
+          apply: "TextFieldMark",
+          def: {
+            mark: "Mark01-vault_ref01"
+          }
+        }
+      ]
+    }
+
+    {
+      i: {
+        ref: "vault_ref01",
+        srcdatavar: "vault_ref01_data",
+        suffix: "_pt0",
+        textfield: "content"
+      }
+
+      o: "patch",
       s: [
         {
           apply: "TextFieldMark",
@@ -72,6 +93,7 @@ main: kit: flow: BasicVaultFlow:
     }
 
     {
+      a: false,
       i: {
         ref: "vault_ref01",
         suffix: "_rm0"
@@ -85,6 +107,7 @@ main: kit: flow: BasicVaultFlow:
     }
 
     {
+      a: false,
       i: {
         suffix: "_rt0"
       }

@@ -30,7 +30,7 @@ rescue
 end
 
 # Path to the JSON test file
-STRUCT_TEST_JSON_FILE = File.join(__dir__, '../../.sdk/test/test.json')
+STRUCT_TEST_JSON_FILE = File.join(__dir__, '../SDKREL/.sdk/test/test.json')
 
 class StructUtilityTest < Minitest::Test
   def setup
@@ -41,7 +41,7 @@ class StructUtilityTest < Minitest::Test
     @spec         = @runpack[:spec]
     @runset       = @runpack[:runset]
     @runsetflags  = @runpack[:runsetflags]
-    @struct       = VoxgigStruct
+    @struct       = ObsidianStruct
     @minor_spec   = @spec["minor"]
     @walk_spec    = @spec["walk"]
     @merge_spec   = @spec["merge"]
@@ -57,82 +57,82 @@ class StructUtilityTest < Minitest::Test
       transform typify typename validate walk jm jt
       checkPlacement injectorArgs injectChild
     ].each do |meth|
-      assert_respond_to @struct, meth, "Expected VoxgigStruct to respond to #{meth}"
+      assert_respond_to @struct, meth, "Expected ObsidianStruct to respond to #{meth}"
     end
   end
 
   # --- Minor tests ---
 
   def test_minor_isnode
-    @runsetflags.call(@minor_spec["isnode"], {}, VoxgigStruct.method(:isnode))
+    @runsetflags.call(@minor_spec["isnode"], {}, ObsidianStruct.method(:isnode))
   end
 
   def test_minor_ismap
-    @runsetflags.call(@minor_spec["ismap"], {}, VoxgigStruct.method(:ismap))
+    @runsetflags.call(@minor_spec["ismap"], {}, ObsidianStruct.method(:ismap))
   end
 
   def test_minor_islist
-    @runsetflags.call(@minor_spec["islist"], {}, VoxgigStruct.method(:islist))
+    @runsetflags.call(@minor_spec["islist"], {}, ObsidianStruct.method(:islist))
   end
 
   def test_minor_iskey
-    @runsetflags.call(@minor_spec["iskey"], { "null" => false }, VoxgigStruct.method(:iskey))
+    @runsetflags.call(@minor_spec["iskey"], { "null" => false }, ObsidianStruct.method(:iskey))
   end
 
   def test_minor_strkey
-    @runsetflags.call(@minor_spec["strkey"], { "null" => false }, VoxgigStruct.method(:strkey))
+    @runsetflags.call(@minor_spec["strkey"], { "null" => false }, ObsidianStruct.method(:strkey))
   end
 
   def test_minor_isempty
-    @runsetflags.call(@minor_spec["isempty"], { "null" => false }, VoxgigStruct.method(:isempty))
+    @runsetflags.call(@minor_spec["isempty"], { "null" => false }, ObsidianStruct.method(:isempty))
   end
 
   def test_minor_isfunc
-    @runsetflags.call(@minor_spec["isfunc"], {}, VoxgigStruct.method(:isfunc))
+    @runsetflags.call(@minor_spec["isfunc"], {}, ObsidianStruct.method(:isfunc))
     f0 = -> { nil }
-    assert_equal true, VoxgigStruct.isfunc(f0)
-    assert_equal false, VoxgigStruct.isfunc(123)
+    assert_equal true, ObsidianStruct.isfunc(f0)
+    assert_equal false, ObsidianStruct.isfunc(123)
   end
 
   def test_minor_clone
-    @runsetflags.call(@minor_spec["clone"], { "null" => false }, VoxgigStruct.method(:clone))
+    @runsetflags.call(@minor_spec["clone"], { "null" => false }, ObsidianStruct.method(:clone))
     f0 = -> { nil }
-    result = VoxgigStruct.clone({ "a" => f0 })
+    result = ObsidianStruct.clone({ "a" => f0 })
     assert_equal true, deep_equal(result, { "a" => f0 })
   end
 
   def test_minor_escre
-    @runsetflags.call(@minor_spec["escre"], {}, VoxgigStruct.method(:escre))
+    @runsetflags.call(@minor_spec["escre"], {}, ObsidianStruct.method(:escre))
   end
 
   def test_minor_escurl
-    @runsetflags.call(@minor_spec["escurl"], {}, VoxgigStruct.method(:escurl))
+    @runsetflags.call(@minor_spec["escurl"], {}, ObsidianStruct.method(:escurl))
   end
 
   def test_minor_stringify
     @runsetflags.call(@minor_spec["stringify"], {}, lambda { |vin|
       value = vin.key?("val") ? (vin["val"] == ObsidianOmni::NULLMARK ? "null" : vin["val"]) : ""
-      VoxgigStruct.stringify(value, vin["max"])
+      ObsidianStruct.stringify(value, vin["max"])
     })
   end
 
   def test_minor_pathify
     @runsetflags.call(@minor_spec["pathify"], { "null" => false }, lambda { |vin|
-      path = vin.key?("path") ? vin["path"] : VoxgigStruct::UNDEF
-      VoxgigStruct.pathify(path, vin["startin"] || vin["from"], vin["endin"])
+      path = vin.key?("path") ? vin["path"] : ObsidianStruct::UNDEF
+      ObsidianStruct.pathify(path, vin["startin"] || vin["from"], vin["endin"])
     })
   end
 
   def test_minor_items
-    @runsetflags.call(@minor_spec["items"], {}, VoxgigStruct.method(:items))
+    @runsetflags.call(@minor_spec["items"], {}, ObsidianStruct.method(:items))
   end
 
   def test_minor_getprop
     @runsetflags.call(@minor_spec["getprop"], { "null" => false }, lambda { |vin|
       if vin["alt"].nil?
-        VoxgigStruct.getprop(vin["val"], vin["key"])
+        ObsidianStruct.getprop(vin["val"], vin["key"])
       else
-        VoxgigStruct.getprop(vin["val"], vin["key"], vin["alt"])
+        ObsidianStruct.getprop(vin["val"], vin["key"], vin["alt"])
       end
     })
   end
@@ -140,70 +140,70 @@ class StructUtilityTest < Minitest::Test
   def test_minor_getelem
     @runsetflags.call(@minor_spec["getelem"], { "null" => false }, lambda { |vin|
       if vin.key?("alt")
-        VoxgigStruct.getelem(vin["val"], vin["key"], vin["alt"])
+        ObsidianStruct.getelem(vin["val"], vin["key"], vin["alt"])
       else
-        VoxgigStruct.getelem(vin["val"], vin["key"])
+        ObsidianStruct.getelem(vin["val"], vin["key"])
       end
     })
   end
 
   def test_minor_edge_getprop
     strarr = ['a', 'b', 'c', 'd', 'e']
-    assert deep_equal(VoxgigStruct.getprop(strarr, 2), 'c')
-    assert deep_equal(VoxgigStruct.getprop(strarr, '2'), 'c')
+    assert deep_equal(ObsidianStruct.getprop(strarr, 2), 'c')
+    assert deep_equal(ObsidianStruct.getprop(strarr, '2'), 'c')
     intarr = [2, 3, 5, 7, 11]
-    assert deep_equal(VoxgigStruct.getprop(intarr, 2), 5)
-    assert deep_equal(VoxgigStruct.getprop(intarr, '2'), 5)
+    assert deep_equal(ObsidianStruct.getprop(intarr, 2), 5)
+    assert deep_equal(ObsidianStruct.getprop(intarr, '2'), 5)
   end
 
   def test_minor_setprop
     @runsetflags.call(@minor_spec["setprop"], { "null" => false }, lambda { |vin|
       if vin.key?("val")
-        VoxgigStruct.setprop(vin["parent"], vin["key"], vin["val"])
+        ObsidianStruct.setprop(vin["parent"], vin["key"], vin["val"])
       else
-        VoxgigStruct.setprop(vin["parent"], vin["key"])
+        ObsidianStruct.setprop(vin["parent"], vin["key"])
       end
     })
   end
 
   def test_minor_delprop
     @runsetflags.call(@minor_spec["delprop"], {}, lambda { |vin|
-      VoxgigStruct.delprop(vin["parent"], vin["key"])
+      ObsidianStruct.delprop(vin["parent"], vin["key"])
     })
   end
 
   def test_minor_edge_setprop
     strarr0 = ['a', 'b', 'c', 'd', 'e']
     strarr1 = ['a', 'b', 'c', 'd', 'e']
-    assert deep_equal(VoxgigStruct.setprop(strarr0, 2, 'C'), ['a', 'b', 'C', 'd', 'e'])
-    assert deep_equal(VoxgigStruct.setprop(strarr1, '2', 'CC'), ['a', 'b', 'CC', 'd', 'e'])
+    assert deep_equal(ObsidianStruct.setprop(strarr0, 2, 'C'), ['a', 'b', 'C', 'd', 'e'])
+    assert deep_equal(ObsidianStruct.setprop(strarr1, '2', 'CC'), ['a', 'b', 'CC', 'd', 'e'])
   end
 
   def test_minor_haskey
     @runsetflags.call(@minor_spec["haskey"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.haskey(vin["src"], vin["key"])
+      ObsidianStruct.haskey(vin["src"], vin["key"])
     })
   end
 
   def test_minor_keysof
-    @runsetflags.call(@minor_spec["keysof"], {}, VoxgigStruct.method(:keysof))
+    @runsetflags.call(@minor_spec["keysof"], {}, ObsidianStruct.method(:keysof))
   end
 
   def test_minor_join
     @runsetflags.call(@minor_spec["join"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.join(vin["val"], vin["sep"], vin["url"])
+      ObsidianStruct.join(vin["val"], vin["sep"], vin["url"])
     })
   end
 
   def test_minor_jsonify
     @runsetflags.call(@minor_spec["jsonify"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.jsonify(vin["val"], vin["flags"])
+      ObsidianStruct.jsonify(vin["val"], vin["flags"])
     })
   end
 
   def test_minor_flatten
     @runsetflags.call(@minor_spec["flatten"], {}, lambda { |vin|
-      VoxgigStruct.flatten(vin["val"], vin["depth"])
+      ObsidianStruct.flatten(vin["val"], vin["depth"])
     })
   end
 
@@ -214,82 +214,82 @@ class StructUtilityTest < Minitest::Test
     }
     @runsetflags.call(@minor_spec["filter"], {}, lambda { |vin|
       check = checks[vin["check"]] || lambda { |_item| true }
-      VoxgigStruct.filter(vin["val"], check)
+      ObsidianStruct.filter(vin["val"], check)
     })
   end
 
   def test_minor_typename
-    @runsetflags.call(@minor_spec["typename"], {}, VoxgigStruct.method(:typename))
+    @runsetflags.call(@minor_spec["typename"], {}, ObsidianStruct.method(:typename))
   end
 
   def test_minor_typify
-    @runsetflags.call(@minor_spec["typify"], { "null" => false }, VoxgigStruct.method(:typify))
+    @runsetflags.call(@minor_spec["typify"], { "null" => false }, ObsidianStruct.method(:typify))
   end
 
   def test_minor_size
-    @runsetflags.call(@minor_spec["size"], { "null" => false }, VoxgigStruct.method(:size))
+    @runsetflags.call(@minor_spec["size"], { "null" => false }, ObsidianStruct.method(:size))
   end
 
   def test_minor_slice
     @runsetflags.call(@minor_spec["slice"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.slice(vin["val"], vin["start"], vin["end"])
+      ObsidianStruct.slice(vin["val"], vin["start"], vin["end"])
     })
   end
 
   def test_minor_pad
     @runsetflags.call(@minor_spec["pad"], {}, lambda { |vin|
-      VoxgigStruct.pad(vin["val"], vin["pad"], vin["char"])
+      ObsidianStruct.pad(vin["val"], vin["pad"], vin["char"])
     })
   end
 
   def test_minor_setpath
     @runsetflags.call(@minor_spec["setpath"], {}, lambda { |vin|
-      VoxgigStruct.setpath(vin["store"], vin["path"], vin["val"])
+      ObsidianStruct.setpath(vin["store"], vin["path"], vin["val"])
     })
   end
 
   def test_minor_getdef
     f0 = -> { nil }
-    assert_equal 1, VoxgigStruct.getdef(1, 2)
-    assert_equal 2, VoxgigStruct.getdef(nil, 2)
-    assert_equal "a", VoxgigStruct.getdef("a", "b")
-    assert_equal "b", VoxgigStruct.getdef(nil, "b")
+    assert_equal 1, ObsidianStruct.getdef(1, 2)
+    assert_equal 2, ObsidianStruct.getdef(nil, 2)
+    assert_equal "a", ObsidianStruct.getdef("a", "b")
+    assert_equal "b", ObsidianStruct.getdef(nil, "b")
   end
 
   # --- Walk tests ---
 
   def test_walk_log
     spec_log = @walk_spec["log"]
-    test_input = VoxgigStruct.clone(spec_log["in"])
+    test_input = ObsidianStruct.clone(spec_log["in"])
     expected_log = spec_log["out"]
 
     log = []
 
     walklog = lambda do |key, val, parent, path|
-      k_str = key.nil? ? "" : VoxgigStruct.stringify(key)
-      p_str = parent.nil? ? "" : VoxgigStruct.stringify(parent)
-      v_str = VoxgigStruct.stringify(val)
-      t_str = VoxgigStruct.pathify(path)
+      k_str = key.nil? ? "" : ObsidianStruct.stringify(key)
+      p_str = parent.nil? ? "" : ObsidianStruct.stringify(parent)
+      v_str = ObsidianStruct.stringify(val)
+      t_str = ObsidianStruct.pathify(path)
       log << "k=#{k_str}, v=#{v_str}, p=#{p_str}, t=#{t_str}"
       val
     end
 
     # after only
-    VoxgigStruct.walk(test_input, nil, walklog)
+    ObsidianStruct.walk(test_input, nil, walklog)
     assert deep_equal(log, expected_log["after"]),
       "Walk log (after) failed.\nExpected: #{expected_log["after"].inspect}\nGot: #{log.inspect}"
 
     log = []
-    test_input = VoxgigStruct.clone(spec_log["in"])
+    test_input = ObsidianStruct.clone(spec_log["in"])
     # before only
-    VoxgigStruct.walk(test_input, walklog)
+    ObsidianStruct.walk(test_input, walklog)
     assert deep_equal(log, expected_log["before"]),
       "Walk log (before) failed.\nExpected: #{expected_log["before"].inspect}\nGot: #{log.inspect}"
 
     log = []
-    test_input = VoxgigStruct.clone(spec_log["in"])
+    test_input = ObsidianStruct.clone(spec_log["in"])
     # both
-    VoxgigStruct.walk(test_input, walklog, walklog)
+    ObsidianStruct.walk(test_input, walklog, walklog)
     assert deep_equal(log, expected_log["both"]),
       "Walk log (both) failed.\nExpected: #{expected_log["both"].inspect}\nGot: #{log.inspect}"
   end
@@ -304,7 +304,7 @@ class StructUtilityTest < Minitest::Test
         val.is_a?(String) ? "#{val}~#{path.join('.')}" : val
       end
 
-      result = VoxgigStruct.walk(input, walkpath)
+      result = ObsidianStruct.walk(input, walkpath)
       assert deep_equal(result, expected), "Walk basic: expected #{expected.inspect}, got #{result.inspect}"
     end
   end
@@ -314,8 +314,8 @@ class StructUtilityTest < Minitest::Test
       top = nil
       cur = nil
       copy = lambda { |key, val, _parent, _path|
-        if key.nil? || VoxgigStruct.isnode(val)
-          child = VoxgigStruct.islist(val) ? [] : {}
+        if key.nil? || ObsidianStruct.isnode(val)
+          child = ObsidianStruct.islist(val) ? [] : {}
           if key.nil?
             top = cur = child
           else
@@ -327,7 +327,7 @@ class StructUtilityTest < Minitest::Test
         end
         val
       }
-      VoxgigStruct.walk(vin["src"], copy, nil, vin["maxdepth"])
+      ObsidianStruct.walk(vin["src"], copy, nil, vin["maxdepth"])
       top
     })
   end
@@ -337,20 +337,20 @@ class StructUtilityTest < Minitest::Test
     walkcopy = lambda { |key, val, _parent, path|
       if key.nil?
         cur = []
-        cur[0] = VoxgigStruct.ismap(val) ? {} : VoxgigStruct.islist(val) ? [] : val
+        cur[0] = ObsidianStruct.ismap(val) ? {} : ObsidianStruct.islist(val) ? [] : val
         next val
       end
       v = val
-      i = VoxgigStruct.size(path)
-      if VoxgigStruct.isnode(v)
-        v = VoxgigStruct.ismap(v) ? {} : []
+      i = ObsidianStruct.size(path)
+      if ObsidianStruct.isnode(v)
+        v = ObsidianStruct.ismap(v) ? {} : []
         cur[i] = v
       end
-      VoxgigStruct.setprop(cur[i - 1], key, v)
+      ObsidianStruct.setprop(cur[i - 1], key, v)
       val
     }
     @runsetflags.call(@walk_spec["copy"], {}, lambda { |vin|
-      VoxgigStruct.walk(vin, walkcopy)
+      ObsidianStruct.walk(vin, walkcopy)
       cur[0]
     })
   end
@@ -359,44 +359,44 @@ class StructUtilityTest < Minitest::Test
 
   def test_merge_basic
     spec_merge = @merge_spec["basic"]
-    test_input = VoxgigStruct.clone(spec_merge["in"])
+    test_input = ObsidianStruct.clone(spec_merge["in"])
     expected_output = spec_merge["out"]
-    result = VoxgigStruct.merge(test_input)
+    result = ObsidianStruct.merge(test_input)
     assert deep_equal(result, expected_output),
       "Merge basic: expected #{expected_output.inspect}, got #{result.inspect}"
   end
 
   def test_merge_cases
-    @runsetflags.call(@merge_spec["cases"], {}, VoxgigStruct.method(:merge))
+    @runsetflags.call(@merge_spec["cases"], {}, ObsidianStruct.method(:merge))
   end
 
   def test_merge_array
-    @runsetflags.call(@merge_spec["array"], {}, VoxgigStruct.method(:merge))
+    @runsetflags.call(@merge_spec["array"], {}, ObsidianStruct.method(:merge))
   end
 
   def test_merge_integrity
-    @runsetflags.call(@merge_spec["integrity"], {}, VoxgigStruct.method(:merge))
+    @runsetflags.call(@merge_spec["integrity"], {}, ObsidianStruct.method(:merge))
   end
 
   def test_merge_depth
     @runsetflags.call(@merge_spec["depth"], {}, lambda { |vin|
-      VoxgigStruct.merge(vin["val"], vin["depth"])
+      ObsidianStruct.merge(vin["val"], vin["depth"])
     })
   end
 
   def test_merge_special
     f0 = -> { nil }
-    assert deep_equal(VoxgigStruct.merge([f0]), f0)
-    assert deep_equal(VoxgigStruct.merge([nil, f0]), f0)
-    assert deep_equal(VoxgigStruct.merge([{ "a" => f0 }]), { "a" => f0 })
-    assert deep_equal(VoxgigStruct.merge([{ "a" => { "b" => f0 } }]), { "a" => { "b" => f0 } })
+    assert deep_equal(ObsidianStruct.merge([f0]), f0)
+    assert deep_equal(ObsidianStruct.merge([nil, f0]), f0)
+    assert deep_equal(ObsidianStruct.merge([{ "a" => f0 }]), { "a" => f0 })
+    assert deep_equal(ObsidianStruct.merge([{ "a" => { "b" => f0 } }]), { "a" => { "b" => f0 } })
   end
 
   # --- getpath tests ---
 
   def test_getpath_basic
     @runsetflags.call(@getpath_spec["basic"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.getpath(vin["store"], vin["path"])
+      ObsidianStruct.getpath(vin["store"], vin["path"])
     })
   end
 
@@ -406,7 +406,7 @@ class StructUtilityTest < Minitest::Test
       injdef['dparent'] = vin["dparent"] if vin.key?("dparent")
       injdef['dpath'] = vin["dpath"].split('.') if vin.key?("dpath") && vin["dpath"].is_a?(String)
       injdef['dpath'] = vin["dpath"] if vin.key?("dpath") && vin["dpath"].is_a?(Array)
-      VoxgigStruct.getpath(vin["store"], vin["path"], injdef)
+      ObsidianStruct.getpath(vin["store"], vin["path"], injdef)
     })
   end
 
@@ -421,14 +421,14 @@ class StructUtilityTest < Minitest::Test
           val.respond_to?(:call) ? val.call : val
         }
       }
-      VoxgigStruct.getpath(store, vin["path"], injdef)
+      ObsidianStruct.getpath(store, vin["path"], injdef)
     })
   end
 
   def test_getpath_special
     @runsetflags.call(@getpath_spec["special"], { "null" => false }, lambda { |vin|
       injdef = vin.key?("inj") ? vin["inj"] : nil
-      VoxgigStruct.getpath(vin["store"], vin["path"], injdef)
+      ObsidianStruct.getpath(vin["store"], vin["path"], injdef)
     })
   end
 
@@ -436,8 +436,8 @@ class StructUtilityTest < Minitest::Test
 
   def test_inject_basic
     basic_spec = @inject_spec["basic"]
-    test_input = VoxgigStruct.clone(basic_spec["in"])
-    result = VoxgigStruct.inject(test_input["val"], test_input["store"])
+    test_input = ObsidianStruct.clone(basic_spec["in"])
+    result = ObsidianStruct.inject(test_input["val"], test_input["store"])
     expected = basic_spec["out"]
     assert deep_equal(result, expected),
       "Inject basic: expected #{expected.inspect}, got #{result.inspect}"
@@ -446,9 +446,9 @@ class StructUtilityTest < Minitest::Test
   def test_inject_string
     testcases = @inject_spec["string"]["set"]
     testcases.each do |entry|
-      vin = VoxgigStruct.clone(entry["in"])
+      vin = ObsidianStruct.clone(entry["in"])
       expected = entry["out"]
-      result = VoxgigStruct.inject(vin["val"], vin["store"])
+      result = ObsidianStruct.inject(vin["val"], vin["store"])
       assert deep_equal(result, expected),
         "Inject string: expected #{expected.inspect}, got #{result.inspect}"
     end
@@ -457,9 +457,9 @@ class StructUtilityTest < Minitest::Test
   def test_inject_deep
     testcases = @inject_spec["deep"]["set"]
     testcases.each do |entry|
-      vin = VoxgigStruct.clone(entry["in"])
+      vin = ObsidianStruct.clone(entry["in"])
       expected = entry["out"]
-      result = VoxgigStruct.inject(vin["val"], vin["store"])
+      result = ObsidianStruct.inject(vin["val"], vin["store"])
       assert deep_equal(result, expected),
         "Inject deep: expected #{expected.inspect}, got #{result.inspect}"
     end
@@ -469,63 +469,63 @@ class StructUtilityTest < Minitest::Test
 
   def test_transform_basic
     basic_spec = @spec["transform"]["basic"]
-    test_input = VoxgigStruct.clone(basic_spec["in"])
+    test_input = ObsidianStruct.clone(basic_spec["in"])
     expected = basic_spec["out"]
-    result = VoxgigStruct.transform(test_input["data"], test_input["spec"])
+    result = ObsidianStruct.transform(test_input["data"], test_input["spec"])
     assert deep_equal(result, expected),
       "Transform basic: expected #{expected.inspect}, got #{result.inspect}"
   end
 
   def test_transform_paths
     @runsetflags.call(@spec["transform"]["paths"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_cmds
     @runsetflags.call(@spec["transform"]["cmds"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_each
     @runsetflags.call(@spec["transform"]["each"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_pack
     @runsetflags.call(@spec["transform"]["pack"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_ref
     @runsetflags.call(@spec["transform"]["ref"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_format
     @runsetflags.call(@spec["transform"]["format"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_apply
     @runsetflags.call(@spec["transform"]["apply"], {}, lambda { |vin|
-      VoxgigStruct.transform(vin["data"], vin["spec"])
+      ObsidianStruct.transform(vin["data"], vin["spec"])
     })
   end
 
   def test_transform_edge_apply
-    result = VoxgigStruct.transform({}, ['`$APPLY`', lambda { |v, _s, _i| 1 + v }, 1])
+    result = ObsidianStruct.transform({}, ['`$APPLY`', lambda { |v, _s, _i| 1 + v }, 1])
     assert_equal 2, result
   end
 
   def test_transform_modify
     @runsetflags.call(@spec["transform"]["modify"], {}, lambda { |vin|
-      VoxgigStruct.transform(
+      ObsidianStruct.transform(
         vin["data"],
         vin["spec"],
         {
@@ -540,7 +540,7 @@ class StructUtilityTest < Minitest::Test
   end
 
   def test_transform_extra
-    result = VoxgigStruct.transform(
+    result = ObsidianStruct.transform(
       { "a" => 1 },
       { "x" => "`a`", "b" => "`$COPY`", "c" => "`$UPPER`" },
       {
@@ -548,7 +548,7 @@ class StructUtilityTest < Minitest::Test
           "b" => 2,
           "$UPPER" => lambda { |inj, *_args|
             path = inj.path
-            VoxgigStruct.getprop(path, path.length - 1).to_s.upcase
+            ObsidianStruct.getprop(path, path.length - 1).to_s.upcase
           }
         }
       }
@@ -560,54 +560,50 @@ class StructUtilityTest < Minitest::Test
 
   def test_transform_funcval
     f0 = -> { 99 }
-    assert deep_equal(VoxgigStruct.transform({}, { "x" => 1 }), { "x" => 1 })
-    assert deep_equal(VoxgigStruct.transform({}, { "x" => f0 }), { "x" => f0 })
-    assert deep_equal(VoxgigStruct.transform({ "a" => 1 }, { "x" => "`a`" }), { "x" => 1 })
-    assert deep_equal(VoxgigStruct.transform({ "f0" => f0 }, { "x" => "`f0`" }), { "x" => f0 })
+    assert deep_equal(ObsidianStruct.transform({}, { "x" => 1 }), { "x" => 1 })
+    assert deep_equal(ObsidianStruct.transform({}, { "x" => f0 }), { "x" => f0 })
+    assert deep_equal(ObsidianStruct.transform({ "a" => 1 }, { "x" => "`a`" }), { "x" => 1 })
+    assert deep_equal(ObsidianStruct.transform({ "f0" => f0 }, { "x" => "`f0`" }), { "x" => f0 })
   end
 
   # --- validate tests ---
 
-  def test_validate_basic
-    @runsetflags.call(@spec["validate"]["basic"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.validate(vin["data"], vin["spec"])
-    })
+  # Each validate group, and its null flag. test_validate_every_group fails
+  # on a group the corpus holds and this table leaves out.
+  VALIDATE_GROUPS = {
+    "basic" => false,
+    "child" => true,
+    "nof" => false,
+    "exact" => true,
+    "invalid" => false,
+    "special" => true,
+    "directive" => false,
+    "all" => false,
+    "len" => false,
+    "range" => false,
+    "rest" => false,
+    "like" => false,
+    "unknown" => false,
+  }.freeze
+
+  VALIDATE_GROUPS.each do |name, null_flag|
+    define_method("test_validate_#{name}") do
+      @runsetflags.call(@spec["validate"][name], null_flag ? {} : { "null" => false }, lambda { |vin|
+        ObsidianStruct.validate(vin["data"], vin["spec"], vin["inj"])
+      })
+    end
   end
 
-  def test_validate_child
-    @runsetflags.call(@spec["validate"]["child"], {}, lambda { |vin|
-      VoxgigStruct.validate(vin["data"], vin["spec"])
-    })
-  end
-
-  def test_validate_one
-    @runsetflags.call(@spec["validate"]["one"], {}, lambda { |vin|
-      VoxgigStruct.validate(vin["data"], vin["spec"])
-    })
-  end
-
-  def test_validate_exact
-    @runsetflags.call(@spec["validate"]["exact"], {}, lambda { |vin|
-      VoxgigStruct.validate(vin["data"], vin["spec"])
-    })
-  end
-
-  def test_validate_invalid
-    @runsetflags.call(@spec["validate"]["invalid"], { "null" => false }, lambda { |vin|
-      VoxgigStruct.validate(vin["data"], vin["spec"])
-    })
-  end
-
-  def test_validate_special
-    @runsetflags.call(@spec["validate"]["special"], {}, lambda { |vin|
-      injdef = vin.key?("inj") ? vin["inj"] : nil
-      VoxgigStruct.validate(vin["data"], vin["spec"], injdef)
-    })
+  def test_validate_every_group
+    groups = @spec["validate"].select { |_name, group| group.is_a?(Hash) }.keys
+    refute_empty groups, "the corpus holds no validate group"
+    assert_equal [], groups - VALIDATE_GROUPS.keys,
+      "the corpus holds validate groups this runner does not run"
   end
 
   def test_validate_edge
     errs = []
-    VoxgigStruct.validate({ "x" => 1 }, { "x" => '`$INSTANCE`' }, { 'errs' => errs })
+    ObsidianStruct.validate({ "x" => 1 }, { "x" => '`$INSTANCE`' }, { 'errs' => errs })
     assert_equal 'Expected field x to be instance, but found integer: 1.', errs[0]
   end
 
@@ -616,10 +612,10 @@ class StructUtilityTest < Minitest::Test
     extra = {
       "$INTEGER" => lambda { |inj, *_args|
         key = inj.key
-        out = VoxgigStruct.getprop(inj.dparent, key)
+        out = ObsidianStruct.getprop(inj.dparent, key)
 
-        t = VoxgigStruct.typify(out)
-        if 0 == (VoxgigStruct::T_integer & t)
+        t = ObsidianStruct.typify(out)
+        if 0 == (ObsidianStruct::T_integer & t)
           inj.errs.push("Not an integer at #{inj.path[1..-1].join('.')}: #{out}")
           return nil
         end
@@ -629,11 +625,11 @@ class StructUtilityTest < Minitest::Test
 
     shape = { "a" => '`$INTEGER`' }
 
-    out = VoxgigStruct.validate({ "a" => 1 }, shape, { 'extra' => extra, 'errs' => errs })
+    out = ObsidianStruct.validate({ "a" => 1 }, shape, { 'extra' => extra, 'errs' => errs })
     assert deep_equal(out, { "a" => 1 })
     assert_equal 0, errs.length
 
-    out = VoxgigStruct.validate({ "a" => "A" }, shape, { 'extra' => extra, 'errs' => errs })
+    out = ObsidianStruct.validate({ "a" => "A" }, shape, { 'extra' => extra, 'errs' => errs })
     assert deep_equal(out, { "a" => "A" })
     assert deep_equal(errs, ["Not an integer at a: A"])
   end
@@ -642,35 +638,35 @@ class StructUtilityTest < Minitest::Test
 
   def test_select_basic
     @runsetflags.call(@spec["select"]["basic"], {}, lambda { |vin|
-      VoxgigStruct.select(vin["obj"], vin["query"])
+      ObsidianStruct.select(vin["obj"], vin["query"])
     })
   end
 
   def test_select_operators
     @runsetflags.call(@spec["select"]["operators"], {}, lambda { |vin|
-      VoxgigStruct.select(vin["obj"], vin["query"])
+      ObsidianStruct.select(vin["obj"], vin["query"])
     })
   end
 
   def test_select_edge
     @runsetflags.call(@spec["select"]["edge"], {}, lambda { |vin|
-      VoxgigStruct.select(vin["obj"], vin["query"])
+      ObsidianStruct.select(vin["obj"], vin["query"])
     })
   end
 
   def test_select_alts
     @runsetflags.call(@spec["select"]["alts"], {}, lambda { |vin|
-      VoxgigStruct.select(vin["obj"], vin["query"])
+      ObsidianStruct.select(vin["obj"], vin["query"])
     })
   end
 
   # --- json-builder tests ---
 
   def test_json_builder
-    assert deep_equal(VoxgigStruct.jm("a", 1), { "a" => 1 })
-    assert deep_equal(VoxgigStruct.jm("a", 1, "b", 2), { "a" => 1, "b" => 2 })
-    assert deep_equal(VoxgigStruct.jt(1, 2, 3), [1, 2, 3])
-    assert deep_equal(VoxgigStruct.jt(), [])
+    assert deep_equal(ObsidianStruct.jm("a", 1), { "a" => 1 })
+    assert deep_equal(ObsidianStruct.jm("a", 1, "b", 2), { "a" => 1, "b" => 2 })
+    assert deep_equal(ObsidianStruct.jt(1, 2, 3), [1, 2, 3])
+    assert deep_equal(ObsidianStruct.jt(), [])
   end
 
 end

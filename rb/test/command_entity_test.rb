@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class CommandEntityTest < Minitest::Test
+class Obsidian::CommandEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -36,7 +36,7 @@ class CommandEntityTest < Minitest::Test
     end
   end
 
-  # Feature #4: the entity stream(action, ...) method runs the op pipeline and
+  # The entity stream(action, ...) method runs the op pipeline and
   # returns an Enumerator over result items. With the streaming feature active
   # it yields the feature's incremental output; otherwise it falls back to the
   # materialised list so stream always yields.
@@ -134,6 +134,20 @@ class CommandEntityTest < Minitest::Test
     assert_operator hook.unexpected, :>, fired
   end
 
+  def test_validate_list_response
+    cfg = ObsidianConfig.shared_config
+    unless cfg["feature"].is_a?(Hash) && cfg["feature"].key?("validate")
+      skip("feature not present in this SDK: validate")
+    end
+    opts = { "feature" => { "validate" => { "active" => true, "request" => false, "response" => true } } }
+    listed = ObsidianSDK.test({ "entity" => { "command" => { "v1" => {  } } } }, opts).Command(nil).list(nil, nil)
+    assert_equal ["v1"], listed.map { |ent| ent.data_get["id"] }
+    err = assert_raises(StandardError) do
+      ObsidianSDK.test({ "entity" => { "command" => { "v1" => { "name" => 1 } } } }, opts).Command(nil).list(nil, nil)
+    end
+    assert_equal "validate_failed", err.code
+  end
+
   def test_validate
     cfg = ObsidianConfig.shared_config
     unless cfg["feature"].is_a?(Hash) && cfg["feature"].key?("validate")
@@ -157,6 +171,8 @@ class CommandEntityTest < Minitest::Test
         return
       end
     end
+    if setup[:live] && ENV["VOXGIG_GETONLY_GUARD"] == "TRUE"
+      puts "LIVE STEP {\"id\":\"command.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /commands/{commandId}/\"}"
     client = setup[:client]
 
     # Bootstrap entity data from existing test data.
@@ -167,6 +183,28 @@ class CommandEntityTest < Minitest::Test
       command_ref01_data = Helpers.to_map(command_ref01_data_raw[0][1])
     end
 
+    Runner.live_pace if setup[:live]
+    # LIST
+    command_ref01_ent = client.Command(nil)
+    command_ref01_match = {}
+
+    command_ref01_list_result = command_ref01_ent.list(command_ref01_match, nil)
+    assert command_ref01_list_result.is_a?(Array)
+
+      return
+    end
+
+    client = setup[:client]
+
+    # Bootstrap entity data from existing test data.
+    command_ref01_data_raw = Vs.items(Helpers.to_map(
+      Vs.getpath(setup[:data], "existing.command")))
+    command_ref01_data = nil
+    if command_ref01_data_raw.length > 0
+      command_ref01_data = Helpers.to_map(command_ref01_data_raw[0][1])
+    end
+
+    Runner.live_pace if setup[:live]
     # LIST
     command_ref01_ent = client.Command(nil)
     command_ref01_match = {}

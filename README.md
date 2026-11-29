@@ -8,7 +8,7 @@ This is an unofficial SDK for the Local REST API for Obsidian public API, genera
 
 Learn more about Voxgig SDKs at [voxgig.com/sdk](https://voxgig.com/sdk/).
 
-> TypeScript, Python, PHP, Golang, Ruby, Lua, C SDKs, a CLI with an interactive REPL, and an MCP server for AI agents — all generated from one OpenAPI spec by [@voxgig/sdkgen](https://github.com/voxgig/sdkgen).
+> TypeScript, Python, PHP, Go, Ruby, Lua, C SDKs, a CLI with an interactive REPL, and an MCP server for AI agents — all generated from one OpenAPI spec by [@voxgig/sdkgen](https://github.com/voxgig/sdkgen).
 
 > **Features:** `debug`, `idempotency`, `metrics`, `paging`, `ratelimit`, `retry`, `station`, `test`, `timeout` — opt-in,
 > inactive until switched on, and configured per client. See the Features
@@ -16,13 +16,13 @@ Learn more about Voxgig SDKs at [voxgig.com/sdk](https://voxgig.com/sdk/).
 
 ## Entities, not endpoints
 
-This SDK exposes the API as **9 semantic entities** that you
+This SDK exposes the API as **10 semantic entities** that you
 call directly, instead of assembling URL paths and query strings. See the [Entities](#entities) table below for the full list. Entities are
 **Capitalised** to mark them as the primary surface, each with the operations they
 support (`list`, `load`, `create`, `update`, `patch`, `remove`):
 
 ```ts
-const client = new ObsidianSDK()
+const client = new ObsidianSDK({ apikey: '...' })
 const active = await client.Active().load()
 ```
 
@@ -42,22 +42,22 @@ network, and no credentials:
 // Shape: { entity: { <entity-name>: { <id>: <record> } } }
 const client = ObsidianSDK.test({
   entity: {
-    entity1: {
-      test01: { id: 'test01' },
+    search: {
+      test01: { id: 'test01', query: 'example_query', filename: 'example_filename', result: 'example_result' },
     },
   },
 })
-const entity1 = await client.Entity1().load()
-// entity1 is the Entity1 entity; .data() reads its mock record
-console.log(entity1.data())
+const searchList = await client.Search().list()
+// searchList is an array of Search entities, one per mock record
+console.log(searchList.map((search) => search.data()))
 ```
 
 ### Python
 
 ```python
 client = ObsidianSDK.test()
-entity1 = client.Entity1().load()
-print(entity1.data_get())
+search_list = client.Search().list()
+print([item.data_get() for item in search_list])
 ```
 
 ### PHP
@@ -65,16 +65,16 @@ print(entity1.data_get())
 ```php
 // Seed fixture data so offline calls resolve without a live server.
 $client = ObsidianSDK::test([
-    "entity" => ["entity1" => ["test01" => []]],
+    "entity" => ["search" => ["test01" => []]],
 ]);
-$entity1 = $client->Entity1()->load();
+$search_list = $client->Search()->list();
 ```
 
-### Golang
+### Go
 
 ```go
 client := sdk.Test()
-result, err := client.Entity1(nil).Load(
+result, err := client.Search(nil).List(
     nil, nil,
 )
 ```
@@ -84,16 +84,16 @@ result, err := client.Entity1(nil).Load(
 ```ruby
 # Seed fixture data so offline calls resolve without a live server.
 client = ObsidianSDK.test({
-  "entity" => { "entity1" => { "test01" => {} } },
+  "entity" => { "search" => { "test01" => {} } },
 })
-entity1 = client.Entity1.load()
+search_list = client.Search.list()
 ```
 
 ### Lua
 
 ```lua
 local client = sdk.test()
-local result, err = client:Entity1():load()
+local results, err = client:Search():list()
 ```
 
 ### C
@@ -103,10 +103,10 @@ local result, err = client:Entity1():load()
 
 ObsidianSDK* client = test_sdk(NULL, NULL);
 PNError* err = NULL;
-Entity* entity1 = obsidian_entity1(client, NULL);
-Entity* result = entity1->vt->load(entity1, NULL, NULL, &err);
-if (result) {
-    printf("%s\n", voxgig_to_json(result->vt->data(result, NULL)));
+Entity* search = obsidian_search(client, NULL);
+Entity** search_list = search->vt->list(search, NULL, NULL, &err);
+for (size_t i = 0; search_list && search_list[i]; i++) {
+    printf("%s\n", voxgig_to_json(search_list[i]->vt->data(search_list[i], NULL)));
 }
 ```
 
@@ -117,12 +117,12 @@ if (result) {
 | TypeScript | `@voxgig-sdk/obsidian-sdk` | publish pending — [install from source](ts/README.md#install) |
 | Python | `voxgig-sdk-obsidian-sdk` | publish pending — [install from source](py/README.md#install) |
 | PHP | `voxgig-sdk/obsidian-sdk` | publish pending — [install from source](php/README.md#install) |
-| Golang | `github.com/voxgig-sdk/obsidian-sdk/go` | `go get github.com/voxgig-sdk/obsidian-sdk/go@latest` |
+| Go | `github.com/voxgig-sdk/obsidian-sdk/go` | `go get github.com/voxgig-sdk/obsidian-sdk/go@latest` |
 | Ruby | `voxgig-sdk-obsidian-sdk` | publish pending — [install from source](rb/README.md#install) |
 | Lua | `voxgig-sdk-obsidian-sdk` | publish pending — [install from source](lua/README.md#install) |
-| C | `voxgig-sdk-obsidian-sdk` | publish pending — [install from source](c/README.md#install) |
-| Go CLI | `github.com/voxgig-sdk/obsidian-sdk/go-cli` | build from source — [go-cli/README.md](go-cli/README.md) |
-| Go MCP server | `github.com/voxgig-sdk/obsidian-sdk/go-mcp` | build from source — [go-mcp/README.md](go-mcp/README.md) |
+| C | `voxgig-sdk-obsidian-sdk` | build from source — [c/README.md](c/README.md) |
+| Go CLI | `github.com/voxgig-sdk/obsidian-sdk/go-cli` | `go install github.com/voxgig-sdk/obsidian-sdk/go-cli@latest` |
+| Go MCP server | `github.com/voxgig-sdk/obsidian-sdk/go-mcp` | `go install github.com/voxgig-sdk/obsidian-sdk/go-mcp@latest` |
 
 ## Quickstart
 
@@ -133,11 +133,6 @@ import { ObsidianSDK } from '@voxgig-sdk/obsidian-sdk'
 
 const client = new ObsidianSDK({
   apikey: process.env.OBSIDIAN_APIKEY,
-  // Required: this API's server URL is templated on these.
-  server: {
-    host: '<host>',
-    port: '<port>',
-  },
 })
 
 // Load a specific active (returns the entity, an ActiveEntity)
@@ -147,11 +142,34 @@ console.log(active.data())
 
 See the [TypeScript README](ts/README.md) for the full guide.
 
+
+## Set up with a coding agent
+
+To add this SDK to a project with a coding agent, paste this prompt into
+the agent in that project:
+
+```text
+Add the Local REST API for Obsidian SDK to this project, in the project's own language:
+- TypeScript: install it from the release tag; the test client is `ObsidianSDK.test()`.
+- Python: install it from the release tag; the test client is `ObsidianSDK.test()`.
+- PHP: install it from the release tag; the test client is `ObsidianSDK::test()`.
+- Go: install it with `go get github.com/voxgig-sdk/obsidian-sdk/go@latest`; the test client is `sdk.Test()`.
+- Ruby: install it from the release tag; the test client is `ObsidianSDK.test`.
+- Lua: install it from the release tag; the test client is `sdk.test()`.
+- C: install it from the release tag; the test client is `test_sdk(NULL, NULL)`.
+The release tags are at https://github.com/voxgig-sdk/obsidian-sdk/tags.
+Write one test that builds the test client, which answers from an
+in-memory mock with no network or credentials, calls one entity
+operation and checks the result. Entity operations return the entity,
+not plain data. Run the test until it passes.
+Then show me how to build the live client with my API key.
+```
+
 ## Surfaces
 
 | Surface | Path |
 | --- | --- |
-| **SDK** (TypeScript, Python, PHP, Golang, Ruby, Lua, C) | `ts/` `py/` `php/` `go/` `rb/` `lua/` `c/` |
+| **SDK** (TypeScript, Python, PHP, Go, Ruby, Lua, C) | `ts/` `py/` `php/` `go/` `rb/` `lua/` `c/` |
 | **CLI** | `go-cli/` |
 | **MCP server** | `go-mcp/` |
 
@@ -163,7 +181,7 @@ can call directly. It only reads: create, update, patch and remove become tools 
 `main: kit: target: 'go-mcp': tool: write: true`. Build and register it:
 
 ```bash
-cd go-mcp && go build -o obsidian-mcp .
+cd go-mcp && make build          # -> dist/<os>-<arch>/obsidian-mcp
 ```
 
 Then add it to your agent's MCP config (Claude Desktop, Cursor, etc.):
@@ -180,21 +198,22 @@ Then add it to your agent's MCP config (Claude Desktop, Cursor, etc.):
 
 ## Entities
 
-The API exposes 9 entities:
+The API exposes 10 entities:
 
 | Entity | Description | API path |
 | --- | --- | --- |
-| **Active** | The Active entity (create, load, patch, remove, update). | `/active/` |
-| **Command** | The Command entity (create, list). | `/commands/` |
-| **Entity1** | The Entity1 entity (load). | `/` |
-| **Mcp** | The Mcp entity (create, load). | `/mcp/` |
+| **Active** | The Active entity (load, create, update, patch, remove). | `/active/` |
+| **Command** | The Command entity (list, create). | `/commands/` |
+| **Mcp** | The Mcp entity (load, create). | `/mcp/` |
+| **ObsidianLocalRest** | The ObsidianLocalRest entity (load). | `/obsidian-local-rest-api.crt` |
 | **Open** | The Open entity (create). | `/open/{filename}` |
-| **Search** | The Search entity (create). | `/search/` |
-| **System** | The System entity (load). | `/obsidian-local-rest-api.crt` |
+| **Openapi** | The Openapi entity (load). | `/openapi.yaml` |
+| **Search** | The Search entity (list). | `/search/` |
+| **System** | The System entity (load). | `/` |
 | **Tag** | The Tag entity (list). | `/tags/` |
-| **Vault** | The Vault entity (create, list, load, patch, remove, update). | `/vault/` |
+| **Vault** | The Vault entity (list, load, create, update, patch, remove). | `/vault/` |
 
-The operations available across these entities are **load**, **list**, **create**, **update**, **patch**, **remove** — see each entity's
+The operations available across these entities are **list**, **load**, **create**, **update**, **patch**, **remove** — see each entity's
 own list above for exactly which it supports.
 
 ## Quickstart in other languages
@@ -207,10 +226,6 @@ from obsidian_sdk import ObsidianSDK
 
 client = ObsidianSDK({
     "apikey": os.environ.get("OBSIDIAN_APIKEY"),
-    "server": {
-        "host": "<host>",
-        "port": "<port>",
-    },
 })
 
 
@@ -235,18 +250,17 @@ $active = $client->Active()->load();
 print_r($active->data_get());
 ```
 
-### Golang
+### Go
 
 ```go
 import sdk "github.com/voxgig-sdk/obsidian-sdk/go"
 
-client := sdk.NewObsidianSDK(map[string]any{
+client, err := sdk.NewObsidianSDK(map[string]any{
     "apikey": os.Getenv("OBSIDIAN_APIKEY"),
-    "server": map[string]any{
-        "host": "<host>",
-        "port": "<port>",
-    },
 })
+if err != nil {
+    panic(err)
+}
 
 // Load a specific active (returns the entity; err is non-nil on failure)
 active, err := client.Active(nil).Load(nil, nil)
@@ -291,11 +305,17 @@ print(json.encode(active:data_get()))
 ### C
 
 ```c
+#include <stdio.h>
+#include <stdlib.h>
 #include "core/api.h"
 
-ObsidianSDK* client = obsidian_sdk_new(cmap(1,
-    "apikey", v_str(getenv("OBSIDIAN_APIKEY"))));
 PNError* err = NULL;
+ObsidianSDK* client = obsidian_sdk_new(cmap(1,
+    "apikey", v_str(getenv("OBSIDIAN_APIKEY"))), &err);
+if (NULL == client) {
+    fprintf(stderr, "%s\n", err->msg);
+    exit(1);
+}
 
 
 Entity* active = obsidian_active(client, NULL);
@@ -325,9 +345,9 @@ When the entity interface does not cover an endpoint, use `direct`:
 **TypeScript:**
 ```ts
 const result = await client.direct({
-  path: '/api/resource/{id}',
-  method: 'GET',
-  params: { id: 'example' },
+  path: '/commands/{commandId}/',
+  method: 'POST',
+  params: { commandId: 'example' },
 })
 if (result.ok) {
   console.log(result.data)
@@ -337,27 +357,27 @@ if (result.ok) {
 **Python:**
 ```python
 result = client.direct({
-    "path": "/api/resource/{id}",
-    "method": "GET",
-    "params": {"id": "example"},
+    "path": "/commands/{commandId}/",
+    "method": "POST",
+    "params": {"commandId": "example"},
 })
 ```
 
 **PHP:**
 ```php
 $result = $client->direct([
-    "path" => "/api/resource/{id}",
-    "method" => "GET",
-    "params" => ["id" => "example"],
+    "path" => "/commands/{commandId}/",
+    "method" => "POST",
+    "params" => ["commandId" => "example"],
 ]);
 ```
 
 **Go:**
 ```go
 result, err := client.Direct(map[string]any{
-    "path":   "/api/resource/{id}",
-    "method": "GET",
-    "params": map[string]any{"id": "example"},
+    "path":   "/commands/{commandId}/",
+    "method": "POST",
+    "params": map[string]any{"commandId": "example"},
 })
 if err != nil {
     panic(err)
@@ -368,18 +388,18 @@ fmt.Println(result)
 **Ruby:**
 ```ruby
 result = client.direct({
-  "path" => "/api/resource/{id}",
-  "method" => "GET",
-  "params" => { "id" => "example" },
+  "path" => "/commands/{commandId}/",
+  "method" => "POST",
+  "params" => { "commandId" => "example" },
 })
 ```
 
 **Lua:**
 ```lua
 local result, err = client:direct({
-  path = "/api/resource/{id}",
-  method = "GET",
-  params = { id = "example" },
+  path = "/commands/{commandId}/",
+  method = "POST",
+  params = { commandId = "example" },
 })
 ```
 
@@ -387,9 +407,9 @@ local result, err = client:direct({
 ```c
 PNError* err = NULL;
 voxgig_value* result = sdk_direct(client, cmap(3,
-    "path", v_str("/api/resource/{id}"),
-    "method", v_str("GET"),
-    "params", cmap(1, "id", v_str("example"))), &err);
+    "path", v_str("/commands/{commandId}/"),
+    "method", v_str("POST"),
+    "params", cmap(1, "commandId", v_str("example"))), &err);
 ```
 
 ## Advanced
@@ -397,15 +417,16 @@ voxgig_value* result = sdk_direct(client, cmap(3,
 > Everyday use only needs the sections above. This explains the internals
 > behind every call — relevant when writing custom features.
 
-Every SDK call runs the same five-stage pipeline:
+Every entity operation runs the same six-stage pipeline:
 
-1. **Point** — resolve the API endpoint from the operation definition.
-2. **Spec** — build the HTTP specification (URL, method, headers, body).
-3. **Request** — send the HTTP request.
-4. **Response** — receive and parse the response.
-5. **Result** — extract the result data for the caller.
+1. **Point** — Resolves which API endpoint to call based on the operation name and entity configuration.
+2. **Spec** — Builds the HTTP spec — URL, method, headers, body — from the resolved point and the caller's parameters.
+3. **Request** — Sends the HTTP request. Features can intercept here to replace the transport.
+4. **Response** — Parses the raw HTTP response.
+5. **Result** — Extracts the business data from the parsed response.
+6. **Done** — Final stage before returning to the caller. Entity state (match, data) is updated here.
 
-A feature hook fires at each stage (e.g. `PrePoint`, `PreSpec`,
+A feature hook fires before each stage (e.g. `PrePoint`, `PreSpec`,
 `PreRequest`), so features can inspect or modify the pipeline without
 forking the SDK.
 
@@ -430,9 +451,9 @@ Pass custom features via the `extend` option at construction time.
 This repository contains its own generator (`.sdk/`), so the SDK is
 customizable without forking any upstream tool:
 
-- **The model** (`.sdk/model/`) declares everything this project owns:
-  package names, versions, active features, per-target settings. It is
-  written in [aontu](https://aontu.dev), a JSON-based
+- **The model** (`.sdk/model/`) is what generation reads: the API's
+  entities and operations, the targets, the features, and this project's
+  own settings. It is written in [aontu](https://aontu.dev), a JSON-based
   specification language designed for building ontologies: easy to edit
   by hand, and files unify rather than override, so small declarations
   compose into one model. Regeneration re-reads it every time.
@@ -442,13 +463,43 @@ customizable without forking any upstream tool:
 - **Regeneration overwrites.** Each run rewrites every generated file from
   the model, the templates and the components, so an edit made to
   generated output is lost. Say what this project needs in its own model
-  (`.sdk/model/sdk.aontu`), or extend a target with a component of its
+  (`.sdk/model/project.aontu`), or extend a target with a component of its
   own in `.sdk/src/cmp/<target>/`, registered with `registerComponent`,
   which `voxgig-sdkgen doctor` reports as an addition rather than drift.
-- **Custom features and entire custom targets** arrive through sdkgen
-  packages (`voxgig-sdkgen package add`), on the same rails as the
-  bundled languages, and `voxgig-sdkgen doctor` reports any drift from
-  what a resync would write.
+- **Customise in `.sdk`.** Edit the templates and components first. When
+  they cannot express a change, write a feature of this project's own, or
+  an entire custom target, in `.sdk/model/`, `.sdk/tm/` and
+  `.sdk/src/cmp/`, and add it by name (`voxgig-sdkgen feature add`,
+  `voxgig-sdkgen target add`). An add merges toolchain updates into the
+  edited copies, and `voxgig-sdkgen doctor` reports any drift from what a
+  resync would write.
+
+### Project map
+
+| Path | What it holds | Edit it? |
+| --- | --- | --- |
+| `.sdk/model/project.aontu` | This project's own decisions: package names, versions, features and per-target settings | Yes. The scaffold writes it once and never again. |
+| `.sdk/model/text.aontu` | The README wording, in `main.kit.text`: the tagline, the summary and the entity descriptions | Yes. The scaffold writes it once and never again. |
+| `.sdk/model/guide/guide.aontu` | How the spec's paths map onto entities and operations | Yes. The scaffold writes it once and never again. |
+| `.sdk/model/`, the rest | The API model built from the spec, and the target and feature definitions | Not by hand. Generation, `target add` and a new scaffold run rewrite it, apart from a feature or target this project defines itself. |
+| `.sdk/def/` | The OpenAPI spec | Replace it when the API changes. Generation rebuilds the model from it. |
+| `.sdk/src/cmp/<target>/`, `.sdk/tm/<target>/` | The components and templates that generate each target | Yes. They are this project's copies, and `target add` merges toolchain updates into your edits. |
+| `.sdk/test/` | The shared test cases the generated tests run | No. |
+| `<target>/`, such as `ts/` | One generated SDK per target, with its own tests | No. Generation overwrites it. |
+| `README.md`, `LICENSE`, `Makefile` and the other root files | The repository's generated files | No. Generation overwrites them. |
+
+### Common commands
+
+Run these from `.sdk/`:
+
+```bash
+npm run generate               # regenerate every target from the model
+npm run add-target <target>    # add a target, or resync one after an sdkgen update
+npm run add-feature <feature>  # add a feature to every target
+npx voxgig-sdkgen doctor       # report where .sdk/ differs from what a resync writes
+```
+
+In an SDK directory, `make test` runs that SDK's tests.
 
 How-to: [customize and propagate templates](https://github.com/voxgig/sdkgen/blob/main/docs/how-to/customize-and-propagate-templates.md).
 The full story: [voxgig.com/sdk/custom](https://voxgig.com/sdk/custom).
@@ -458,7 +509,7 @@ The full story: [voxgig.com/sdk/custom](https://voxgig.com/sdk/custom).
 - [TypeScript](ts/README.md)
 - [Python](py/README.md)
 - [PHP](php/README.md)
-- [Golang](go/README.md)
+- [Go](go/README.md)
 - [Ruby](rb/README.md)
 - [Lua](lua/README.md)
 - [C](c/README.md)

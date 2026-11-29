@@ -1,0 +1,39 @@
+# Entity: openapi
+
+main: kit: entity: openapi: {
+
+  alias: field: {}
+
+  name: "openapi"
+  op: {
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /openapi.yaml"
+            source: "openapi3"
+            version: 2
+          }
+          m: "GET"
+          o: "/openapi.yaml"
+          s: [
+            {
+              lit: "openapi.yaml"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+  fields: {
+  }
+
+
+
+}

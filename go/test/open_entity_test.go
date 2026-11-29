@@ -62,6 +62,17 @@ func TestOpenEntity(t *testing.T) {
 				return
 			}
 		}
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"open.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /open/{filename}\"}")
+			t.Skip("Live coverage incomplete: open.create.0 excluded (GET-only live run: needs POST /open/{filename})")
+			return
+		}
+
+		if setup.live {
+			t.Skip("Live coverage incomplete: the flow has no step to run")
+			return
+		}
+
 		// Bootstrap entity data from existing test data (no create step in flow).
 		openRef01DataRaw := vs.Items(core.ToMapAny(vs.GetPath(setup.data, "existing.open")))
 		var openRef01Data map[string]any
@@ -151,7 +162,7 @@ func openBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

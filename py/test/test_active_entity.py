@@ -46,38 +46,64 @@ class TestActiveEntity:
         # multiple ops; skipping any one skips the whole flow (steps depend
         # on each other).
         _live = setup.get("live", False)
-        for _op in ["create", "update", "load", "remove"]:
+        for _op in ["patch", "load"]:
             _skip, _reason = runner.is_control_skipped("entityOp", "active." + _op, "live" if _live else "unit")
             if _skip:
                 pytest.skip(_reason or "skipped via sdk-test-control.json")
                 return
+        if setup["live"] and os.environ.get("VOXGIG_GETONLY_GUARD") == "TRUE":
+            print("LIVE STEP {\"id\":\"active.patch.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /active/\"}")
+            return self._run_get_only_flow(setup)
+
         client = setup["client"]
 
-        # CREATE
+        # Bootstrap entity data from existing test data.
+        active_ref01_data_raw = vs.items(helpers.to_map(
+            vs.getpath(setup["data"], "existing.active")))
+        active_ref01_data = None
+        if len(active_ref01_data_raw) > 0:
+            active_ref01_data = helpers.to_map(active_ref01_data_raw[0][1])
+
+        if setup["live"]:
+            runner.live_pace()
+        # PATCH
         active_ref01_ent = client.Active(None)
-        active_ref01_data = helpers.to_map(vs.getprop(
-            vs.getpath(setup["data"], "new.active"), "active_ref01"))
-
-        active_ref01_data = helpers.to_map(runner.entity_data(active_ref01_ent.create(active_ref01_data, None)))
-        assert active_ref01_data is not None
-
-        # UPDATE
-        active_ref01_data_up0_up = {
+        active_ref01_data_pt0_up = {
         }
 
-        active_ref01_markdef_up0_name = "content"
-        active_ref01_markdef_up0_value = "Mark01-active_ref01_" + str(setup["now"])
-        active_ref01_data_up0_up[active_ref01_markdef_up0_name] = active_ref01_markdef_up0_value
+        active_ref01_markdef_pt0_name = "content"
+        active_ref01_markdef_pt0_value = "Mark01-active_ref01_" + str(setup["now"])
+        active_ref01_data_pt0_up[active_ref01_markdef_pt0_name] = active_ref01_markdef_pt0_value
 
-        active_ref01_resdata_up0 = helpers.to_map(runner.entity_data(active_ref01_ent.update(active_ref01_data_up0_up, None)))
-        assert active_ref01_resdata_up0 is not None
-        assert active_ref01_resdata_up0[active_ref01_markdef_up0_name] == active_ref01_markdef_up0_value
+        active_ref01_resdata_pt0 = helpers.to_map(runner.entity_data(active_ref01_ent.patch(active_ref01_data_pt0_up, None)))
+        assert active_ref01_resdata_pt0 is not None
+        assert active_ref01_resdata_pt0[active_ref01_markdef_pt0_name] == active_ref01_markdef_pt0_value
 
+        if setup["live"]:
+            runner.live_pace()
         # LOAD
         active_ref01_match_dt0 = {}
         active_ref01_data_dt0_loaded = active_ref01_ent.load(active_ref01_match_dt0, None)
         assert active_ref01_data_dt0_loaded is not None
 
+
+    def _run_get_only_flow(self, setup):
+        client = setup["client"]
+
+        # Bootstrap entity data from existing test data.
+        active_ref01_data_raw = vs.items(helpers.to_map(
+            vs.getpath(setup["data"], "existing.active")))
+        active_ref01_data = None
+        if len(active_ref01_data_raw) > 0:
+            active_ref01_data = helpers.to_map(active_ref01_data_raw[0][1])
+
+        if setup["live"]:
+            runner.live_pace()
+        # LOAD
+        active_ref01_ent = client.Active(None)
+        active_ref01_match_dt0 = {}
+        active_ref01_data_dt0_loaded = active_ref01_ent.load(active_ref01_match_dt0, None)
+        assert active_ref01_data_dt0_loaded is not None
 
 
 

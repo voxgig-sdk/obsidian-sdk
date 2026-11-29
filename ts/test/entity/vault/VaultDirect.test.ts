@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('VaultDirect', async () => {
@@ -49,7 +49,7 @@ describe('VaultDirect', async () => {
     const query: any = {}
     if (setup.live) {
       const listResult: any = await client.direct({
-        path: 'vault',
+        path: 'vault/',
         method: 'GET',
         params: {
 
@@ -65,7 +65,7 @@ describe('VaultDirect', async () => {
       if (0 === listArr.length) {
         return void liveEmpty(t, 'The account has no vault record to load')
       }
-      const candidateId = listArr[0]?.id ?? listArr[0]?.id
+      const candidateId = listArr[0]?.id
       if (null == candidateId) {
         return void liveMiss(t, LIVE_STRICT, 'Live load blocked: discovery returned no usable identity')
       }
@@ -110,7 +110,7 @@ describe('VaultDirect', async () => {
     const query: any = {}
 
     const result: any = await client.direct({
-      path: 'vault',
+      path: 'vault/',
       method: 'GET',
       params,
       query,

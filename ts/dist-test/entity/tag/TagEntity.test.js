@@ -44,7 +44,7 @@ const live_runner_1 = require("../../live-runner");
 const live_entity_1 = require("../../live-entity");
 const __1 = require("../../..");
 const utility_1 = require("../../utility");
-(0, utility_1.loadEnvLocal)(__dirname + '/../../../.env.local');
+(0, utility_1.loadEnvLocal)(__dirname + '/../../../../.env.local');
 (0, node_test_1.describe)('TagEntity', async () => {
     // Per-test live pacing. Delay is read from sdk-test-control.json's
     // `test.live.delayMs`; only sleeps when OBSIDIAN_TEST_LIVE=TRUE.
@@ -109,7 +109,7 @@ const utility_1 = require("../../utility");
         }
         const setup = basicSetup();
         if (setup.live) {
-            return (0, live_entity_1.runLiveEntity)(setup, { "active": true, "alias": { "field": {} }, "fields": { "count": { "a": true, "h": "Count", "n": "count", "r": false, "sh": "Number of times this tag is used across the vault.", "t": "`$NUMBER`", "key$": "count", "index$": 0 }, "name": { "a": true, "h": "Name", "n": "name", "r": false, "sh": "Tag name without the leading `#`.", "t": "`$STRING`", "key$": "name", "index$": 1 } }, "name": "tag", "op": { "list": { "input": "data", "name": "list", "points": [{ "a": true, "co": { "id": "GET /tags/", "source": "openapi3", "version": 2 }, "g": {}, "k": "http", "m": "GET", "o": "/tags/", "q": {}, "r": {}, "rs": { "kind": "json", "media": "application/json" }, "s": [{ "lit": "tags" }], "t": { "req": "`reqdata`", "res": "`body.tags`" }, "index$": 0 }], "key$": "list" } }, "relations": { "ancestors": [] }, "key$": "tag", "name__orig": "tag", "Name": "Tag", "name_": "tag", "name-": "tag", "NAME": "TAG", "index$": 7 }, { "active": true, "entity": "tag", "key$": "BasicTagFlow", "kind": "basic", "name": "BasicTagFlow", "param": {}, "step": [{ "a": true, "d": {}, "i": {}, "m": {}, "o": "list", "s": [], "v": [{ "apply": "ItemExists", "def": { "ref": "tag_ref01" } }], "index$": 0 }] }, 'Tag', { "GET /tags/": { "protocol": "http", "parameters": [] } }, { strict: LIVE_STRICT, t });
+            return (0, live_entity_1.runLiveEntity)(setup, { "active": true, "alias": { "field": {} }, "fields": { "count": { "a": true, "h": "Count", "n": "count", "r": false, "sh": "Number of times this tag is used across the vault.", "t": "`$NUMBER`", "key$": "count", "index$": 0 }, "name": { "a": true, "h": "Name", "n": "name", "r": false, "sh": "Tag name without the leading `#`.", "t": "`$STRING`", "key$": "name", "index$": 1 } }, "name": "tag", "op": { "list": { "input": "data", "name": "list", "points": [{ "a": true, "co": { "id": "GET /tags/", "source": "openapi3", "version": 2 }, "g": {}, "k": "http", "m": "GET", "o": "/tags/", "q": {}, "r": {}, "rs": { "kind": "json", "media": "application/json" }, "s": [{ "lit": "tags" }], "t": { "req": "`reqdata`", "res": "`body.tags`" }, "index$": 0 }], "key$": "list" } }, "relations": { "ancestors": [] }, "fact": { "desc": { "cell": "", "code": "", "codecell": "", "flat": "", "inline": "", "label": "", "link": "", "raw": "", "text": "", "vendor": true } }, "key$": "tag", "name__orig": "tag", "Name": "Tag", "name_": "tag", "name-": "tag", "NAME": "TAG", "index$": 8 }, { "active": true, "entity": "tag", "key$": "BasicTagFlow", "kind": "basic", "name": "BasicTagFlow", "param": {}, "step": [{ "a": true, "d": {}, "i": {}, "m": {}, "o": "list", "s": [], "v": [{ "apply": "ItemExists", "def": { "ref": "tag_ref01" } }], "index$": 0 }] }, 'Tag', { "GET /tags/": { "protocol": "http", "parameters": [] } }, { strict: LIVE_STRICT, t });
         }
         const client = setup.client;
         const struct = setup.struct;

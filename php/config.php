@@ -56,7 +56,7 @@ class ObsidianConfig
             'now' => '`$FUNCTION`',
             'onEntry' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'none',
         ],
                 "idempotency" => [
@@ -78,7 +78,7 @@ class ObsidianConfig
           'optspec' => [
             'keygen' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'none',
         ],
                 "metrics" => [
@@ -87,8 +87,9 @@ class ObsidianConfig
           ],
           'optspec' => [
             'now' => '`$FUNCTION`',
+            'sink' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'none',
         ],
                 "paging" => [
@@ -98,6 +99,7 @@ class ObsidianConfig
             'cursorParam' => 'cursor',
             'firstVar' => 'first',
             'limitParam' => 'limit',
+            'next' => 'auto',
             'pageParam' => 'page',
             'startPage' => 1,
           ],
@@ -105,20 +107,20 @@ class ObsidianConfig
             'limit' => '`$NUMBER`',
             'ops' => '`$LIST`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'none',
         ],
                 "ratelimit" => [
           'options' => [
             'active' => false,
-            'burst' => 5,
             'rate' => 5,
           ],
           'optspec' => [
+            'burst' => '`$NUMBER`',
             'now' => '`$FUNCTION`',
             'sleep' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'wrap',
         ],
                 "retry" => [
@@ -142,7 +144,7 @@ class ObsidianConfig
             'jitter' => '`$BOOLEAN`',
             'sleep' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'wrap',
         ],
                 "station" => [
@@ -157,7 +159,7 @@ class ObsidianConfig
             'url' => '',
           ],
           'optspec' => [],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'wrap',
         ],
                 "test" => [
@@ -168,7 +170,7 @@ class ObsidianConfig
             'entity' => '`$MAP`',
             'net' => '`$MAP`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'base',
         ],
                 "timeout" => [
@@ -181,7 +183,7 @@ class ObsidianConfig
             'now' => '`$FUNCTION`',
             'setTimer' => '`$FUNCTION`',
           ],
-          'strict' => false,
+          'strict' => true,
           'transport' => 'wrap',
         ],
             ],
@@ -198,15 +200,16 @@ class ObsidianConfig
           'content-type' => 'application/json',
         ],
                 "entity" => [
-                    "active" => [],
-                    "command" => [],
-                    "entity1" => [],
-                    "mcp" => [],
-                    "open" => [],
-                    "search" => [],
-                    "system" => [],
-                    "tag" => [],
-                    "vault" => [],
+                    "active" => (object)[],
+                    "command" => (object)[],
+                    "mcp" => (object)[],
+                    "obsidian_local_rest" => (object)[],
+                    "open" => (object)[],
+                    "openapi" => (object)[],
+                    "search" => (object)[],
+                    "system" => (object)[],
+                    "tag" => (object)[],
+                    "vault" => (object)[],
                 ],
             ],
             "entity" => [
@@ -228,7 +231,6 @@ class ObsidianConfig
               'name' => 'destination',
               'title' => 'Destination',
               'type' => '`$OBJECT`',
-              'req' => true,
               'short' => 'For a heading move (operation `replace`, scope `parent`): where the section is re-parented.',
             ],
             [
@@ -274,7 +276,7 @@ class ObsidianConfig
               'name' => 'value',
               'title' => 'Value',
               'type' => '`$ANY`',
-              'short' => 'Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target\'s `content` cell (a 2-D a…',
+              'short' => 'Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target\'s `content` cell (a 2-D…',
             ],
             [
               'name' => 'within',
@@ -731,63 +733,6 @@ class ObsidianConfig
             'ancestors' => [],
           ],
         ],
-        'entity1' => [
-          'fields' => [
-            [
-              'name' => 'authenticated',
-              'title' => 'Authenticated',
-              'type' => '`$BOOLEAN`',
-              'short' => 'Is your current request authenticated?',
-            ],
-            [
-              'name' => 'ok',
-              'title' => 'Ok',
-              'type' => '`$STRING`',
-              'short' => '\'OK\'',
-            ],
-            [
-              'name' => 'service',
-              'title' => 'Service',
-              'type' => '`$STRING`',
-              'short' => '\'Obsidian Local REST API\'',
-            ],
-            [
-              'name' => 'versions',
-              'title' => 'Versions',
-              'type' => '`$OBJECT`',
-            ],
-          ],
-          'name' => 'entity1',
-          'op' => [
-            'load' => [
-              'input' => 'data',
-              'name' => 'load',
-              'points' => [
-                [
-                  'kind' => 'http',
-                  'method' => 'GET',
-                  'orig' => '/',
-                  'segments' => [],
-                  'parts' => [],
-                  'rename' => [],
-                  'transform' => [
-                    'req' => '`reqdata`',
-                    'res' => '`body`',
-                  ],
-                  'args' => [],
-                  'select' => [],
-                  'response' => [
-                    'kind' => 'json',
-                    'media' => 'application/json',
-                  ],
-                ],
-              ],
-            ],
-          ],
-          'relations' => [
-            'ancestors' => [],
-          ],
-        ],
         'mcp' => [
           'fields' => [
             [
@@ -919,6 +864,41 @@ class ObsidianConfig
             'ancestors' => [],
           ],
         ],
+        'obsidian_local_rest' => [
+          'fields' => [],
+          'name' => 'obsidian_local_rest',
+          'op' => [
+            'load' => [
+              'input' => 'data',
+              'name' => 'load',
+              'points' => [
+                [
+                  'kind' => 'http',
+                  'method' => 'GET',
+                  'orig' => '/obsidian-local-rest-api.crt',
+                  'segments' => [
+                    [
+                      'lit' => 'obsidian-local-rest-api.crt',
+                    ],
+                  ],
+                  'parts' => [
+                    'obsidian-local-rest-api.crt',
+                  ],
+                  'rename' => [],
+                  'transform' => [
+                    'req' => '`reqdata`',
+                    'res' => '`body`',
+                  ],
+                  'args' => [],
+                  'select' => [],
+                ],
+              ],
+            ],
+          ],
+          'relations' => [
+            'ancestors' => [],
+          ],
+        ],
         'open' => [
           'fields' => [
             [
@@ -994,8 +974,57 @@ class ObsidianConfig
             'ancestors' => [],
           ],
         ],
-        'search' => [
+        'openapi' => [
           'fields' => [],
+          'name' => 'openapi',
+          'op' => [
+            'load' => [
+              'input' => 'data',
+              'name' => 'load',
+              'points' => [
+                [
+                  'kind' => 'http',
+                  'method' => 'GET',
+                  'orig' => '/openapi.yaml',
+                  'segments' => [
+                    [
+                      'lit' => 'openapi.yaml',
+                    ],
+                  ],
+                  'parts' => [
+                    'openapi.yaml',
+                  ],
+                  'rename' => [],
+                  'transform' => [
+                    'req' => '`reqdata`',
+                    'res' => '`body`',
+                  ],
+                  'args' => [],
+                  'select' => [],
+                ],
+              ],
+            ],
+          ],
+          'relations' => [
+            'ancestors' => [],
+          ],
+        ],
+        'search' => [
+          'fields' => [
+            [
+              'name' => 'filename',
+              'title' => 'Filename',
+              'type' => '`$STRING`',
+              'req' => true,
+              'short' => 'Path to the matching file',
+            ],
+            [
+              'name' => 'result',
+              'title' => 'Result',
+              'type' => '`$ANY`',
+              'req' => true,
+            ],
+          ],
           'name' => 'search',
           'op' => [
             'create' => [
@@ -1052,6 +1081,12 @@ class ObsidianConfig
                     'media' => 'application/json',
                   ],
                 ],
+              ],
+            ],
+            'list' => [
+              'input' => 'data',
+              'name' => 'list',
+              'points' => [
                 [
                   'kind' => 'http',
                   'method' => 'POST',
@@ -1088,7 +1123,31 @@ class ObsidianConfig
           ],
         ],
         'system' => [
-          'fields' => [],
+          'fields' => [
+            [
+              'name' => 'authenticated',
+              'title' => 'Authenticated',
+              'type' => '`$BOOLEAN`',
+              'short' => 'Is your current request authenticated?',
+            ],
+            [
+              'name' => 'ok',
+              'title' => 'Ok',
+              'type' => '`$STRING`',
+              'short' => '\'OK\'',
+            ],
+            [
+              'name' => 'service',
+              'title' => 'Service',
+              'type' => '`$STRING`',
+              'short' => '\'Obsidian Local REST API\'',
+            ],
+            [
+              'name' => 'versions',
+              'title' => 'Versions',
+              'type' => '`$OBJECT`',
+            ],
+          ],
           'name' => 'system',
           'op' => [
             'load' => [
@@ -1098,15 +1157,9 @@ class ObsidianConfig
                 [
                   'kind' => 'http',
                   'method' => 'GET',
-                  'orig' => '/obsidian-local-rest-api.crt',
-                  'segments' => [
-                    [
-                      'lit' => 'obsidian-local-rest-api.crt',
-                    ],
-                  ],
-                  'parts' => [
-                    'obsidian-local-rest-api.crt',
-                  ],
+                  'orig' => '/',
+                  'segments' => [],
+                  'parts' => [],
                   'rename' => [],
                   'transform' => [
                     'req' => '`reqdata`',
@@ -1114,26 +1167,10 @@ class ObsidianConfig
                   ],
                   'args' => [],
                   'select' => [],
-                ],
-                [
-                  'kind' => 'http',
-                  'method' => 'GET',
-                  'orig' => '/openapi.yaml',
-                  'segments' => [
-                    [
-                      'lit' => 'openapi.yaml',
-                    ],
+                  'response' => [
+                    'kind' => 'json',
+                    'media' => 'application/json',
                   ],
-                  'parts' => [
-                    'openapi.yaml',
-                  ],
-                  'rename' => [],
-                  'transform' => [
-                    'req' => '`reqdata`',
-                    'res' => '`body`',
-                  ],
-                  'args' => [],
-                  'select' => [],
                 ],
               ],
             ],
@@ -1212,7 +1249,6 @@ class ObsidianConfig
               'name' => 'destination',
               'title' => 'Destination',
               'type' => '`$OBJECT`',
-              'req' => true,
               'short' => 'For a heading move (operation `replace`, scope `parent`): where the section is re-parented.',
             ],
             [
@@ -1268,7 +1304,7 @@ class ObsidianConfig
               'name' => 'value',
               'title' => 'Value',
               'type' => '`$ANY`',
-              'short' => 'Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target\'s `content` cell (a 2-D a…',
+              'short' => 'Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target\'s `content` cell (a 2-D…',
             ],
             [
               'name' => 'within',
@@ -1513,6 +1549,7 @@ class ObsidianConfig
                     ],
                   ],
                   'select' => [
+                    '$action' => 'vault',
                     'exist' => [
                       'id',
                     ],

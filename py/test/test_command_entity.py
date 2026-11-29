@@ -48,7 +48,7 @@ class TestCommandEntity:
         assert ent is not None
 
     def test_should_stream(self):
-        # Feature #4: the entity stream(action, ...) method runs the op
+        # The entity stream(action, ...) method runs the op
         # pipeline and yields result items. With the streaming feature active
         # it yields the feature's incremental output; otherwise it falls back
         # to the materialised list so stream always yields.
@@ -114,6 +114,16 @@ class TestCommandEntity:
         assert client.Command(None).list(None, {"throw": False}) is None
         assert fired < hook.unexpected
 
+    def test_should_validate_each_listed_record(self):
+        if "validate" not in (shared_config().get("feature") or {}):
+            pytest.skip("feature not present in this SDK: validate")
+        opts = {"feature": {"validate": {"active": True, "request": False, "response": True}}}
+        listed = ObsidianSDK.test({"entity": {"command": {"v1": {}}}}, opts).Command(None).list(None, None)
+        assert ["v1"] == [ent.data_get().get("id") for ent in listed]
+        with pytest.raises(Exception) as err:
+            ObsidianSDK.test({"entity": {"command": {"v1": {"name": 1}}}}, opts).Command(None).list(None, None)
+        assert "validate_failed" == getattr(err.value, "code", None)
+
     def test_should_refuse_an_invalid_request(self):
         if "validate" not in (shared_config().get("feature") or {}):
             pytest.skip("feature not present in this SDK: validate")
@@ -134,6 +144,10 @@ class TestCommandEntity:
             if _skip:
                 pytest.skip(_reason or "skipped via sdk-test-control.json")
                 return
+        if setup["live"] and os.environ.get("VOXGIG_GETONLY_GUARD") == "TRUE":
+            print("LIVE STEP {\"id\":\"command.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /commands/{commandId}/\"}")
+            return self._run_get_only_flow(setup)
+
         client = setup["client"]
 
         # Bootstrap entity data from existing test data.
@@ -143,6 +157,28 @@ class TestCommandEntity:
         if len(command_ref01_data_raw) > 0:
             command_ref01_data = helpers.to_map(command_ref01_data_raw[0][1])
 
+        if setup["live"]:
+            runner.live_pace()
+        # LIST
+        command_ref01_ent = client.Command(None)
+        command_ref01_match = {}
+
+        command_ref01_list_result = command_ref01_ent.list(command_ref01_match, None)
+        assert isinstance(command_ref01_list_result, list)
+
+
+    def _run_get_only_flow(self, setup):
+        client = setup["client"]
+
+        # Bootstrap entity data from existing test data.
+        command_ref01_data_raw = vs.items(helpers.to_map(
+            vs.getpath(setup["data"], "existing.command")))
+        command_ref01_data = None
+        if len(command_ref01_data_raw) > 0:
+            command_ref01_data = helpers.to_map(command_ref01_data_raw[0][1])
+
+        if setup["live"]:
+            runner.live_pace()
         # LIST
         command_ref01_ent = client.Command(None)
         command_ref01_match = {}

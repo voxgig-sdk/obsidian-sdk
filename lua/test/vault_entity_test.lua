@@ -46,7 +46,7 @@ describe("VaultEntity", function()
     assert.is_not_nil(ent)
   end)
 
-  -- Feature #4: the entity stream(action, ...) method runs the op pipeline and
+  -- The entity stream(action, ...) method runs the op pipeline and
   -- returns an iterator over result items. With the streaming feature active it
   -- yields the feature's incremental output; otherwise it falls back to the
   -- materialised list so stream always yields.
@@ -147,13 +147,64 @@ describe("VaultEntity", function()
     local setup = vault_basic_setup(nil)
     -- Per-op sdk-test-control.json skip.
     local _live = setup.live or false
-    for _, _op in ipairs({"list", "update", "load", "remove"}) do
+    for _, _op in ipairs({"list", "patch", "load"}) do
       local _should_skip, _reason = runner.is_control_skipped("entityOp", "vault." .. _op, _live and "live" or "unit")
       if _should_skip then
         pending(_reason or "skipped via sdk-test-control.json")
         return
       end
     end
+    if setup.live and os.getenv("VOXGIG_GETONLY_GUARD") == "TRUE" then
+      print("LIVE STEP {\"id\":\"vault.patch.1\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /vault/{filename}\"}")
+    local client = setup.client
+    if setup.live then
+      local _live_id = nil
+      if not setup.synthetic_only then
+        _live_id = setup.idmap["vault01"]
+      end
+      runner.live_pace()
+      runner.live_existing(pending, setup, LIVE_STRICT, "vault", function()
+        return client:Vault(nil):list({}, nil)
+      end, "id", _live_id)
+    end
+
+    -- Bootstrap entity data from existing test data.
+    local vault_ref01_data_raw = vs.items(helpers.to_map(
+      vs.getpath(setup.data, "existing.vault")))
+    local vault_ref01_data = nil
+    if #vault_ref01_data_raw > 0 then
+      vault_ref01_data = helpers.to_map(vault_ref01_data_raw[1][2])
+    end
+
+    if setup.live then
+      runner.live_pace()
+    end
+    -- LIST
+    local vault_ref01_ent = client:Vault(nil)
+    local vault_ref01_match = {}
+
+    local vault_ref01_list_result, err = vault_ref01_ent:list(vault_ref01_match, nil)
+    assert.is_nil(err)
+    assert.is_table(vault_ref01_list_result)
+
+    if setup.live then
+      runner.live_pace()
+    end
+    -- LOAD
+    local vault_ref01_match_dt0 = {
+      id = vault_ref01_data["id"],
+    }
+    local vault_ref01_data_dt0_loaded, err = vault_ref01_ent:load(vault_ref01_match_dt0, nil)
+    assert.is_nil(err)
+    local vault_ref01_data_dt0_load_result = helpers.to_map(type(vault_ref01_data_dt0_loaded) == 'table' and vault_ref01_data_dt0_loaded.data_get and vault_ref01_data_dt0_loaded:data_get() or vault_ref01_data_dt0_loaded)
+    assert.is_not_nil(vault_ref01_data_dt0_load_result)
+    if not setup.live then
+      assert.is_true(runner.live_same_id(vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"]))
+    end
+
+      return
+    end
+
     if setup.live then
       runner.live_miss(pending, LIVE_STRICT, "Live entity test blocked: " .. "the flow updates a vault record it did not create")
     end
@@ -167,6 +218,9 @@ describe("VaultEntity", function()
       vault_ref01_data = helpers.to_map(vault_ref01_data_raw[1][2])
     end
 
+    if setup.live then
+      runner.live_pace()
+    end
     -- LIST
     local vault_ref01_ent = client:Vault(nil)
     local vault_ref01_match = {}
@@ -175,22 +229,30 @@ describe("VaultEntity", function()
     assert.is_nil(err)
     assert.is_table(vault_ref01_list_result)
 
-    -- UPDATE
-    local vault_ref01_data_up0_up = {
+    if setup.live then
+      runner.live_pace()
+    end
+    -- PATCH
+    local vault_ref01_data_pt0_up = {
       id = vault_ref01_data["id"],
     }
 
-    local vault_ref01_markdef_up0_name = "content"
-    local vault_ref01_markdef_up0_value = "Mark01-vault_ref01_" .. tostring(setup.now)
-    vault_ref01_data_up0_up[vault_ref01_markdef_up0_name] = vault_ref01_markdef_up0_value
+    local vault_ref01_markdef_pt0_name = "content"
+    local vault_ref01_markdef_pt0_value = "Mark01-vault_ref01_" .. tostring(setup.now)
+    vault_ref01_data_pt0_up[vault_ref01_markdef_pt0_name] = vault_ref01_markdef_pt0_value
 
-    local vault_ref01_resdata_up0_result, err = vault_ref01_ent:update(vault_ref01_data_up0_up, nil)
+    local vault_ref01_resdata_pt0_result, err = vault_ref01_ent:patch(vault_ref01_data_pt0_up, nil)
     assert.is_nil(err)
-    local vault_ref01_resdata_up0 = helpers.to_map(type(vault_ref01_resdata_up0_result) == 'table' and vault_ref01_resdata_up0_result.data_get and vault_ref01_resdata_up0_result:data_get() or vault_ref01_resdata_up0_result)
-    assert.is_not_nil(vault_ref01_resdata_up0)
-    assert.are.equal(vault_ref01_resdata_up0["id"], vault_ref01_data_up0_up["id"])
-    assert.are.equal(vault_ref01_resdata_up0[vault_ref01_markdef_up0_name], vault_ref01_markdef_up0_value)
+    local vault_ref01_resdata_pt0 = helpers.to_map(type(vault_ref01_resdata_pt0_result) == 'table' and vault_ref01_resdata_pt0_result.data_get and vault_ref01_resdata_pt0_result:data_get() or vault_ref01_resdata_pt0_result)
+    assert.is_not_nil(vault_ref01_resdata_pt0)
+    if not setup.live then
+      assert.is_true(runner.live_same_id(vault_ref01_resdata_pt0["id"], vault_ref01_data_pt0_up["id"]))
+    end
+    assert.are.equal(vault_ref01_resdata_pt0[vault_ref01_markdef_pt0_name], vault_ref01_markdef_pt0_value)
 
+    if setup.live then
+      runner.live_pace()
+    end
     -- LOAD
     local vault_ref01_match_dt0 = {
       id = vault_ref01_data["id"],
@@ -199,7 +261,9 @@ describe("VaultEntity", function()
     assert.is_nil(err)
     local vault_ref01_data_dt0_load_result = helpers.to_map(type(vault_ref01_data_dt0_loaded) == 'table' and vault_ref01_data_dt0_loaded.data_get and vault_ref01_data_dt0_loaded:data_get() or vault_ref01_data_dt0_loaded)
     assert.is_not_nil(vault_ref01_data_dt0_load_result)
-    assert.are.equal(vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"])
+    if not setup.live then
+      assert.is_true(runner.live_same_id(vault_ref01_data_dt0_load_result["id"], vault_ref01_data["id"]))
+    end
 
   end)
 end)

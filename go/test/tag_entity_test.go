@@ -44,7 +44,7 @@ func TestTagEntity(t *testing.T) {
 		}
 	})
 
-	// Feature #4: the entity Stream(action, ...) method runs the op pipeline and
+	// The entity Stream(action, ...) method runs the op pipeline and
 	// returns a channel over result items. With the streaming feature active it
 	// yields the feature's incremental output; otherwise it falls back to the
 	// materialised list so Stream always yields.
@@ -212,6 +212,9 @@ func TestTagEntity(t *testing.T) {
 		// happen not to consume the bootstrap data (e.g. list-only flows).
 		_ = tagRef01Data
 
+		if setup.live {
+			livePace()
+		}
 		// LIST
 		tagRef01Ent := client.Tag(nil)
 		tagRef01Match := map[string]any{}
@@ -304,7 +307,7 @@ func tagBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

@@ -2,9 +2,10 @@
 
 @"./BasicActiveFlow.aontu"
 @"./BasicCommandFlow.aontu"
-@"./BasicEntity1Flow.aontu"
 @"./BasicMcpFlow.aontu"
+@"./BasicObsidianLocalRestFlow.aontu"
 @"./BasicOpenFlow.aontu"
+@"./BasicOpenapiFlow.aontu"
 @"./BasicSearchFlow.aontu"
 @"./BasicSystemFlow.aontu"
 @"./BasicTagFlow.aontu"

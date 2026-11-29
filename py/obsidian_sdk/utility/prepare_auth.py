@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from obsidian_sdk.utility.voxgig_struct import voxgig_struct as vs
+from obsidian_sdk.utility.param import call_args
 
 HEADER_AUTH = "authorization"
 OPTION_APIKEY = "apikey"
@@ -23,6 +24,17 @@ def prepare_auth_util(ctx):
 
     headers = spec.headers
     options = ctx.client.options_map()
+
+    # A call passing the credential header as an argument its operation
+    # declares sends that value, under the declared or the run-time name.
+    named = (HEADER_AUTH, _auth_name(options))
+    own = [val for _name, orig, val in call_args(ctx, "header")
+           if val is not None and orig.lower() in named]
+    if own:
+        # A redirect to another origin drops what the registry knows.
+        for val in own:
+            ctx.utility.clean_add(ctx, vs.stringify(val))
+        return spec, None
 
     # Public APIs that need no auth omit the options.auth block entirely.
     if options.get("auth") is None:

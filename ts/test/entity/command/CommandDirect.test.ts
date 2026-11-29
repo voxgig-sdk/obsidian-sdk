@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('CommandDirect', async () => {
@@ -49,7 +49,7 @@ describe('CommandDirect', async () => {
     const query: any = {}
 
     const result: any = await client.direct({
-      path: 'commands',
+      path: 'commands/',
       method: 'GET',
       params,
       query,

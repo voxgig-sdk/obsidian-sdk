@@ -31,6 +31,19 @@ func TestSystemEntity(t *testing.T) {
 		}
 	})
 
+	t.Run("validate", func(t *testing.T) {
+		if !fhHasFeature("validate") {
+			t.Skip("feature not present in this SDK: validate")
+		}
+		client := sdk.TestSDK(nil, map[string]any{
+			"feature": map[string]any{"validate": map[string]any{"active": true}},
+		})
+		_, err := client.System(nil).Load(map[string]any{"authenticated": "x"}, nil)
+		if sdkerr, ok := err.(*core.ObsidianError); !ok || "validate_failed" != sdkerr.Code {
+			t.Fatalf("expected validate_failed, got %v", err)
+		}
+	})
+
 	t.Run("basic", func(tt *testing.T) {
 		var t testing.TB = tt
 		setup := systemBasicSetup(nil)
@@ -62,6 +75,9 @@ func TestSystemEntity(t *testing.T) {
 		// happen not to consume the bootstrap data (e.g. list-only flows).
 		_ = systemRef01Data
 
+		if setup.live {
+			livePace()
+		}
 		// LOAD
 		systemRef01Ent := client.System(nil)
 		systemRef01MatchDt0 := map[string]any{}
@@ -152,7 +168,7 @@ func systemBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

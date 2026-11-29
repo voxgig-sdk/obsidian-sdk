@@ -14,7 +14,7 @@ class ActiveEntity
     private $_client;
     private $_utility;
     private array $_entopts;
-    private array $_data;
+    private mixed $_data;
     private array $_match;
     private $_entctx;
     private bool $_deleted = false;
@@ -67,9 +67,9 @@ class ActiveEntity
     }
 
     /**
-     * A `remove` marks the entity deleted. The instance KEEPS the data it
+     * A remove marks the entity deleted. The instance KEEPS the data it
      * held — a caller can still read what was removed — but it is no longer a
-     * live record. See AGENTS.md "Entity operations return ENTITIES".
+     * live record.
      *
      * The remove path below already called markDeleted(); php was the one
      * target that never declared it (cpp and swift both do), so any SDK whose
@@ -98,8 +98,9 @@ class ActiveEntity
      */
     public function data_set($args): void
     {
-        if ($args) {
-            $this->_data = ObsidianHelpers::to_map(Struct::clone($args)) ?? [];
+        if ($args !== null) {
+            $data = Struct::clone($args);
+            $this->_data = $data instanceof \stdClass ? (array)$data : $data;
             ($this->_utility->feature_hook)($this->_entctx, "SetData");
         }
     }
@@ -134,14 +135,12 @@ class ActiveEntity
     }
 
     /**
-     * Feature #4: run `action` through the full pipeline and yield result
-     * items, so the `streaming` feature's incremental output is reachable from
-     * a generated entity (a normal op call materialises the whole result).
-     * `callopts` parameterises the call:
+     * Run `action` through the full pipeline and yield result
+     * items, so the `streaming` feature's incremental output, when that
+     * feature is active, is reachable from a generated entity (a normal op
+     * call materialises the whole result). `callopts` parameterises the call:
      *   - inbound (download): yield items/chunks (from the streaming feature
      *     when active, else the materialised items);
-     *   - outbound (upload): an iterable `body` in callopts is attached to the
-     *     request so the transport can stream the payload;
      *   - `ctrl` (pipeline control) and `signal` (cancellation) honoured.
      */
     public function stream(string $action, ?array $args = null, ?array $callopts = null): \Generator
@@ -167,14 +166,6 @@ class ActiveEntity
 
         $ctx = ($utility->make_context)($ctxmap, $this->_entctx);
 
-        // Outbound: expose the caller's iterable payload so the request builder
-        // / transport can stream it as the request body.
-        $body = $callopts['body'] ?? null;
-        if ($body !== null) {
-            $ctx->reqdata['body$'] = $body;
-            $ctx->meta['stream_out'] = $body;
-        }
-
         $aborted = function () use ($signal): bool {
             if ($signal === null) {
                 return false;
@@ -190,8 +181,13 @@ class ActiveEntity
 
         // The pipeline runs as the caller iterates, so its errors leave
         // through the same catch path as an operation's.
+        $predone = false;
         try {
             $failed = $this->_stream_steps($ctx);
+            if ($failed === null) {
+                $predone = true;
+                ($utility->feature_hook)($ctx, "PreDone");
+            }
             $result = $ctx->result;
 
             // Inbound: prefer the streaming feature's incremental generator;
@@ -230,7 +226,9 @@ class ActiveEntity
         } catch (\Throwable $err) {
             // What a hook throws here must not escape the cleaning below.
             try {
-                ($utility->feature_hook)($ctx, "PreUnexpected");
+                if (!$ctx->unexpected_fired) {
+                    ($utility->feature_hook)($ctx, "PreUnexpected");
+                }
             } catch (\Throwable $hookerr) {
                 $err = $hookerr;
             }
@@ -238,10 +236,14 @@ class ActiveEntity
             if ($err !== null) {
                 throw $err;
             }
+        } finally {
+            if (!$predone) {
+                $this->_late_done($ctx);
+            }
         }
     }
 
-    // The steps an operation runs, with their hooks; the first that fails
+    // The steps before PreDone, with their hooks; the first that fails
     // hands back its error.
     private function _stream_steps($ctx): mixed
     {
@@ -282,7 +284,6 @@ class ActiveEntity
             return $err;
         }
 
-        ($utility->feature_hook)($ctx, "PreDone");
         return null;
     }
 
@@ -290,11 +291,11 @@ class ActiveEntity
     /**
      * Load a single Active.
      *
-     * @param ActiveLoadMatch|array|null $reqmatch Match criteria (id/query
-     *   fields) as an assoc-array; a typed ActiveLoadMatch names the shape.
+     * @param ActiveLoadMatch|array|null $reqmatch Match fields as an
+     *   assoc-array; a typed ActiveLoadMatch names the shape.
      * @param mixed $ctrl Optional per-call control overrides.
      * @return ActiveEntity The loaded Active entity, whose data_get() reads
-     *   its record; throws ObsidianError on failure (item-5 convention).
+     *   its record; throws ObsidianError on failure.
      */
     public function load(?array $reqmatch = null, $ctrl = null): mixed
     {
@@ -331,7 +332,7 @@ class ActiveEntity
      *   a typed ActiveCreateData names the shape.
      * @param mixed $ctrl Optional per-call control overrides.
      * @return ActiveEntity The created Active entity, whose data_get() reads
-     *   its record; throws ObsidianError on failure (item-5 convention).
+     *   its record; throws ObsidianError on failure.
      */
     public function create(?array $reqdata = null, $ctrl = null): mixed
     {
@@ -363,7 +364,7 @@ class ActiveEntity
      *   a typed ActiveUpdateData names the shape.
      * @param mixed $ctrl Optional per-call control overrides.
      * @return ActiveEntity The updated Active entity, whose data_get() reads
-     *   its record; throws ObsidianError on failure (item-5 convention).
+     *   its record; throws ObsidianError on failure.
      */
     public function update(?array $reqdata = null, $ctrl = null): mixed
     {
@@ -398,7 +399,7 @@ class ActiveEntity
      *   a typed ActivePatchData names the shape.
      * @param mixed $ctrl Optional per-call control overrides.
      * @return ActiveEntity The patched Active entity, whose data_get() reads
-     *   its record; throws ObsidianError on failure (item-5 convention).
+     *   its record; throws ObsidianError on failure.
      */
     public function patch(?array $reqdata = null, $ctrl = null): mixed
     {
@@ -429,11 +430,11 @@ class ActiveEntity
     /**
      * Remove an Active matching the given criteria.
      *
-     * @param ActiveRemoveMatch|array|null $reqmatch Match criteria (id/query
-     *   fields) as an assoc-array; ActiveRemoveMatch names the shape.
+     * @param ActiveRemoveMatch|array|null $reqmatch Match fields as an
+     *   assoc-array; ActiveRemoveMatch names the shape.
      * @param mixed $ctrl Optional per-call control overrides.
      * @return ActiveEntity The removed Active entity, marked as deleted; throws
-     *   ObsidianError on failure (item-5 convention).
+     *   ObsidianError on failure.
      */
     public function remove(?array $reqmatch = null, $ctrl = null): mixed
     {
@@ -463,13 +464,17 @@ class ActiveEntity
     private function _run_op($ctx, callable $post_done): mixed
     {
         $utility = $this->_utility;
+        $predone = false;
 
         try {
-            return $this->_run_steps($ctx, $post_done);
+            return $this->_run_steps($ctx, $post_done, $predone);
         } catch (\Throwable $err) {
             // What a hook throws here must not escape the cleaning below.
             try {
-                ($utility->feature_hook)($ctx, "PreUnexpected");            } catch (\Throwable $hookerr) {
+                // Once per operation: make_error fires it for its own error.
+                if (!$ctx->unexpected_fired) {
+                    ($utility->feature_hook)($ctx, "PreUnexpected");                }
+            } catch (\Throwable $hookerr) {
                 $err = $hookerr;
             }
             $err = $this->_unexpected($ctx, $err);
@@ -477,6 +482,25 @@ class ActiveEntity
                 throw $err;
             }
             return null;
+        } finally {
+            // A refusal, a failed step or a throw left before PreDone.
+            if (!$predone) {
+                $this->_late_done($ctx);
+            }
+        }
+    }
+
+    // PreDone on an exit that left before it. What the hook throws leaves
+    // cleaned, in place of the error already on its way out.
+    private function _late_done($ctx): void
+    {
+        try {
+            ($this->_utility->feature_hook)($ctx, "PreDone");
+        } catch (\Throwable $hookerr) {
+            $err = $this->_unexpected($ctx, $hookerr);
+            if ($err !== null) {
+                throw $err;
+            }
         }
     }
 
@@ -490,7 +514,7 @@ class ActiveEntity
         return $ctx->ctrl->throw_err === false ? null : $cleaned;
     }
 
-    private function _run_steps($ctx, callable $post_done): mixed
+    private function _run_steps($ctx, callable $post_done, bool &$predone): mixed
     {
         $utility = $this->_utility;
 
@@ -529,6 +553,7 @@ class ActiveEntity
             return ($utility->make_error)($ctx, $err);
         }
 
+        $predone = true;
         ($utility->feature_hook)($ctx, "PreDone");
         $post_done();
 
@@ -539,9 +564,9 @@ class ActiveEntity
         // instance, and the caller reaches the record through data(). Two
         // structural exceptions: `list` resolves to the ARRAY of entity
         // instances make_result built, and a failed op with throwing disabled
-        // hands back the error payload unchanged. `remove` additionally marks
+        // hands back the error payload unchanged. A remove additionally marks
         // the entity deleted; it KEEPS its data, so a caller can still read
-        // what was removed. See AGENTS.md "Entity operations return ENTITIES".
+        // what was removed.
         $opname = $ctx->op === null ? null : $ctx->op->name;
 
         if ($ctx->result !== null && $ctx->result->ok && $opname !== 'list') {

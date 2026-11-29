@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class McpEntityTest < Minitest::Test
+class Obsidian::McpEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -34,15 +34,21 @@ class McpEntityTest < Minitest::Test
     setup = mcp_basic_setup(nil)
     # Per-op sdk-test-control.json skip.
     _live = setup[:live] || false
-    ["create", "load"].each do |_op|
+    ["create"].each do |_op|
       _should_skip, _reason = Runner.is_control_skipped("entityOp", "mcp." + _op, _live ? "live" : "unit")
       if _should_skip
         skip(_reason || "skipped via sdk-test-control.json")
         return
       end
     end
+    if setup[:live] && ENV["VOXGIG_GETONLY_GUARD"] == "TRUE"
+      puts "LIVE STEP {\"id\":\"mcp.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /mcp/\"}"
+      skip("Live coverage incomplete: mcp.create.0 excluded (GET-only live run: needs POST /mcp/)")
+    end
+
     client = setup[:client]
 
+    Runner.live_pace if setup[:live]
     # CREATE
     mcp_ref01_ent = client.Mcp(nil)
     mcp_ref01_data = Helpers.to_map(Vs.getprop(
@@ -52,15 +58,6 @@ class McpEntityTest < Minitest::Test
     mcp_ref01_data = Helpers.to_map(mcp_ref01_data_result.respond_to?(:data_get) ? mcp_ref01_data_result.data_get : mcp_ref01_data_result)
     assert !mcp_ref01_data.nil?
     assert !mcp_ref01_data["id"].nil?
-
-    # LOAD
-    mcp_ref01_match_dt0 = {
-      "id" => mcp_ref01_data["id"],
-    }
-    mcp_ref01_data_dt0_loaded = mcp_ref01_ent.load(mcp_ref01_match_dt0, nil)
-    mcp_ref01_data_dt0_load_result = Helpers.to_map(mcp_ref01_data_dt0_loaded.respond_to?(:data_get) ? mcp_ref01_data_dt0_loaded.data_get : mcp_ref01_data_dt0_loaded)
-    assert !mcp_ref01_data_dt0_load_result.nil?
-    assert_equal mcp_ref01_data_dt0_load_result["id"], mcp_ref01_data["id"]
 
   end
 end

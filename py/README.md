@@ -14,6 +14,8 @@ keeps the cognitive load low.
 
 
 ## Install
+The package needs Python 3.10 or later.
+
 This package is not yet published to PyPI. Install it from the GitHub
 release tag (`py/vX.Y.Z`, see [Tags](https://github.com/voxgig-sdk/obsidian-sdk/tags)) or
 from a source checkout:
@@ -23,10 +25,31 @@ pip install -e .
 ```
 
 
+### On Windows
+
+The Makefile's `clean` and `publish` recipes run Unix shell commands: on Windows, run
+them from Git Bash or WSL. Its other recipes call the toolchain
+directly and run from any shell, and each one names the command it runs.
+
+## Set up with a coding agent
+
+To add this SDK to a project with a coding agent, paste this prompt into
+the agent in that project:
+
+```text
+Add the Local REST API for Obsidian SDK for Python to this project.
+Install it from the release tag at https://github.com/voxgig-sdk/obsidian-sdk/tags. Its test client is `ObsidianSDK.test()`.
+Write one test that builds the test client, which answers from an
+in-memory mock with no network or credentials, calls one entity
+operation and checks the result. Entity operations return the entity,
+not plain data. Run the test until it passes.
+Then show me how to build the live client with my API key.
+```
+
+
 ## Tutorial: your first API call
 
-This tutorial walks through creating a client, listing entities, and
-loading a specific record.
+This tutorial walks through creating a client and loading a specific record.
 
 ### 1. Create a client
 
@@ -36,14 +59,10 @@ from obsidian_sdk import ObsidianSDK
 
 client = ObsidianSDK({
     "apikey": os.environ.get("OBSIDIAN_APIKEY"),
-    "server": {
-        "host": "<host>",
-        "port": "<port>",
-    },
 })
 ```
 
-### 3. Load an active
+### 2. Load an active
 
 `load()` returns the ENTITY — call data_get() for the record — and raises on error.
 
@@ -55,14 +74,14 @@ except Exception as err:
     print(f"load failed: {err}")
 ```
 
-### 4. Create, update, and remove
+### 3. Create, update, patch, and remove
 
 ```python
 # Create — returns the ENTITY (call data_get() for the record)
-created = client.Active().create({"destination": {}, "operation": "example_operation", "target": "example_target", "targetType": "example_targetType"})
+created = client.Active().create({"operation": "example_operation", "target": "example_target", "targetType": "example_targetType"})
 
 # Update
-client.Active().update({"content": "example_content", "createTargetIfMissing": True})
+client.Active().update({})
 
 # Patch — sends only the fields given
 client.Active().patch({"content": "example_content", "createTargetIfMissing": True})
@@ -87,8 +106,7 @@ names and stores, never values):
 ```json
 { "station": 1,
   "profiles": { "default": {
-    "sdk": { "obsidian": {
-      "package": "voxgig-sdk-obsidian-sdk" } } } } }
+    "sdk": { "obsidian": { } } } } }
 ```
 
 Then get the client where you need it:
@@ -98,13 +116,10 @@ Then get the client where you need it:
 2. `client = station.sdk('obsidian')` — built on first ask and cached,
    so the same name returns the same client.
 
-Loading this package is the whole bootstrap: it registers its own
-factory (constructor plus embedded config) with the station library at
-module init, so `station.sdk()` needs no SDK import in application
-code. That is what the `package` key above is for — it names the module
-for station to load, since nothing else in this example would execute
-it. An application that imports this SDK for its types anyway can drop
-the key: that import is itself the bootstrap.
+Loading this package does not register it with the station
+library, so register the factory once at startup —
+`Station.provide('obsidian', ...)`, one line — and every other line of
+configuration stays in `station.json`.
 
 A second instance of the same API is one more key — `"obsidian$test"`
 beside `"obsidian"` — and `station.sdk('obsidian$test')` returns it.
@@ -150,10 +165,10 @@ Entity operations raise on failure, so wrap them in `try` / `except`:
 
 ```python
 try:
-    entity1 = client.Entity1().load()
-    print(entity1.data_get())
+    search_list = client.Search().list()
+    print([item.data_get() for item in search_list])
 except Exception as err:
-    print(f"load failed: {err}")
+    print(f"list failed: {err}")
 ```
 
 `direct()` does **not** raise — it returns the result envelope. Branch
@@ -162,9 +177,9 @@ and `err` holds a transport error, so read both defensively:
 
 ```python
 result = client.direct({
-    "path": "/api/resource/{id}",
-    "method": "GET",
-    "params": {"id": "example_id"},
+    "path": "/commands/{commandId}/",
+    "method": "POST",
+    "params": {"commandId": "example_id"},
 })
 
 if not result["ok"]:
@@ -180,9 +195,9 @@ For endpoints not covered by entity methods:
 
 ```python
 result = client.direct({
-    "path": "/api/resource/{id}",
-    "method": "GET",
-    "params": {"id": "example"},
+    "path": "/commands/{commandId}/",
+    "method": "POST",
+    "params": {"commandId": "example"},
 })
 
 if result["ok"]:
@@ -200,9 +215,9 @@ else:
 ```python
 # prepare() returns the fetch definition and raises on error.
 fetchdef = client.prepare({
-    "path": "/api/resource/{id}",
-    "method": "DELETE",
-    "params": {"id": "example"},
+    "path": "/commands/{commandId}/",
+    "method": "POST",
+    "params": {"commandId": "example"},
 })
 
 print(fetchdef["url"])
@@ -218,7 +233,7 @@ Create a mock client for unit testing — no server required:
 client = ObsidianSDK.test()
 
 # Entity ops return the entity, and list one per record; they raise on error.
-entity1 = client.Entity1().load()
+search = client.Search().list()
 # data_get() on an entity reads its mock response record
 ```
 
@@ -252,6 +267,11 @@ OBSIDIAN_TEST_LIVE=TRUE
 OBSIDIAN_APIKEY=<your-key>
 ```
 
+`OBSIDIAN_SERVER_HOST`, `OBSIDIAN_SERVER_PORT`, when set, replace their server variables' defaults.
+Each entity's tests also read `OBSIDIAN_TEST_<ENTITY>_ENTID`, with the
+entity's name in capitals: a JSON object of the ids of existing records, for
+the tests that do not create their own.
+
 Then run:
 
 ```bash
@@ -273,13 +293,16 @@ Creates a new SDK client.
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `server` | `dict` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `apikey` | `str` | API key for authentication. |
 | `base` | `str` | Base URL of the API server. |
 | `prefix` | `str` | URL path prefix prepended to all requests. |
 | `suffix` | `str` | URL path suffix appended to all requests. |
+| `headers` | `dict` | Headers sent with every request. |
 | `feature` | `dict` | Feature activation flags. |
-| `extend` | `list` | Additional Feature instances to load. |
-| `system` | `dict` | System overrides (e.g. custom `fetch` function). |
+| `extend` | `list` | Additional feature instances to load. |
+| `system` | `dict` | System overrides, such as a custom fetch function. |
+| `tls` | `dict` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 ### test
 
@@ -299,9 +322,10 @@ Creates a test-mode client with mock transport. Both arguments may be `None`.
 | `direct` | `(fetchargs) -> dict` | Build and send an HTTP request. Returns a result dict (branch on `ok`). |
 | `Active` | `(data) -> ActiveEntity` | Create an Active entity instance. |
 | `Command` | `(data) -> CommandEntity` | Create a Command entity instance. |
-| `Entity1` | `(data) -> Entity1Entity` | Create an Entity1 entity instance. |
 | `Mcp` | `(data) -> McpEntity` | Create a Mcp entity instance. |
+| `ObsidianLocalRest` | `(data) -> ObsidianLocalRestEntity` | Create an ObsidianLocalRest entity instance. |
 | `Open` | `(data) -> OpenEntity` | Create an Open entity instance. |
+| `Openapi` | `(data) -> OpenapiEntity` | Create an Openapi entity instance. |
 | `Search` | `(data) -> SearchEntity` | Create a Search entity instance. |
 | `System` | `(data) -> SystemEntity` | Create a System entity instance. |
 | `Tag` | `(data) -> TagEntity` | Create a Tag entity instance. |
@@ -309,7 +333,7 @@ Creates a test-mode client with mock transport. Both arguments may be `None`.
 
 ### Entity interface
 
-All entities share the same interface.
+Each entity has only the operations its model declares; see its section below.
 
 | Method | Signature | Description |
 | --- | --- | --- |
@@ -359,10 +383,10 @@ On error, `ok` is `False` and `err` contains the error value.
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, Load, Patch, Remove, Update.
+Operations: load, create, update, patch, remove.
 
 API path: `/active/`
 
@@ -373,22 +397,9 @@ API path: `/active/`
 | `id` |  |
 | `name` |  |
 
-Operations: Create, List.
+Operations: list, create.
 
-API path: `/commands/{commandId}/`
-
-#### Entity1
-
-| Field | Description |
-| --- | --- |
-| `authenticated` | Is your current request authenticated? |
-| `ok` | 'OK' |
-| `service` | 'Obsidian Local REST API' |
-| `versions` |  |
-
-Operations: Load.
-
-API path: `/`
+API path: `/commands/`
 
 #### Mcp
 
@@ -399,9 +410,16 @@ API path: `/`
 | `method` | MCP method to invoke. |
 | `params` | Method-specific parameters. |
 
-Operations: Create, Load.
+Operations: load, create.
 
 API path: `/mcp/`
+
+#### ObsidianLocalRest
+
+
+Operations: load.
+
+API path: `/obsidian-local-rest-api.crt`
 
 #### Open
 
@@ -409,27 +427,40 @@ API path: `/mcp/`
 | --- | --- |
 | `id` |  |
 
-Operations: Create.
+Operations: create.
 
 API path: `/open/{filename}`
+
+#### Openapi
+
+
+Operations: load.
+
+API path: `/openapi.yaml`
 
 #### Search
 
 | Field | Description |
 | --- | --- |
+| `filename` | Path to the matching file |
+| `result` |  |
 
-Operations: Create.
+Operations: list.
 
-API path: `/search/simple/`
+API path: `/search/`
 
 #### System
 
 | Field | Description |
 | --- | --- |
+| `authenticated` | Is your current request authenticated? |
+| `ok` | 'OK' |
+| `service` | 'Obsidian Local REST API' |
+| `versions` |  |
 
-Operations: Load.
+Operations: load.
 
-API path: `/obsidian-local-rest-api.crt`
+API path: `/`
 
 #### Tag
 
@@ -438,7 +469,7 @@ API path: `/obsidian-local-rest-api.crt`
 | `count` | Number of times this tag is used across the vault. |
 | `name` | Tag name without the leading `#`. |
 
-Operations: List.
+Operations: list.
 
 API path: `/tags/`
 
@@ -457,12 +488,12 @@ API path: `/tags/`
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, List, Load, Patch, Remove, Update.
+Operations: list, load, create, update, patch, remove.
 
-API path: `/vault/{filename}`
+API path: `/vault/`
 
 
 
@@ -477,11 +508,11 @@ Create an instance: `active = client.Active()`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
+| `create(data)` | Create a new entity with the given data. |
+| `update(data)` | Update an existing entity. |
 | `patch(data)` | Change part of an existing entity. |
 | `remove(match)` | Remove the matching entity. |
-| `update(data)` | Update an existing entity. |
 
 #### Fields
 
@@ -496,7 +527,7 @@ Create an instance: `active = client.Active()`
 | `scope` | `str` | Which part of the target the operation acts on (default `content`). |
 | `target` | `Any` | The node to edit. |
 | `targetType` | `str` | The kind of node to edit. |
-| `value` | `Any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `Any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -509,7 +540,6 @@ active = client.Active().load()
 
 ```python
 active = client.Active().create({
-    "destination": {},  # dict
     "operation": "example_operation",  # str
     "target": "example_target",  # Any
     "targetType": "example_targetType",  # str
@@ -525,8 +555,8 @@ Create an instance: `command = client.Command()`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list()` | List entities, optionally matching the given criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -538,7 +568,7 @@ Create an instance: `command = client.Command()`
 #### Example: List
 
 ```python
-commands = client.Command().list()
+command_list = client.Command().list()
 ```
 
 #### Example: Create
@@ -550,32 +580,6 @@ command = client.Command().create({
 ```
 
 
-### Entity1
-
-Create an instance: `entity1 = client.Entity1()`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `load(match)` | Load a single entity by match criteria. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `authenticated` | `bool` | Is your current request authenticated? |
-| `ok` | `str` | 'OK' |
-| `service` | `str` | 'Obsidian Local REST API' |
-| `versions` | `dict` |  |
-
-#### Example: Load
-
-```python
-entity1 = client.Entity1().load()
-```
-
-
 ### Mcp
 
 Create an instance: `mcp = client.Mcp()`
@@ -584,8 +588,8 @@ Create an instance: `mcp = client.Mcp()`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -609,6 +613,23 @@ mcp = client.Mcp().create({
     "jsonrpc": "example_jsonrpc",  # str
     "method": "example_method",  # str
 })
+```
+
+
+### ObsidianLocalRest
+
+Create an instance: `obsidian_local_rest = client.ObsidianLocalRest()`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```python
+obsidian_local_rest = client.ObsidianLocalRest().load()
 ```
 
 
@@ -637,6 +658,23 @@ open = client.Open().create({
 ```
 
 
+### Openapi
+
+Create an instance: `openapi = client.Openapi()`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```python
+openapi = client.Openapi().load()
+```
+
+
 ### Search
 
 Create an instance: `search = client.Search()`
@@ -645,13 +683,19 @@ Create an instance: `search = client.Search()`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
+| `list()` | List entities, optionally matching the given criteria. |
 
-#### Example: Create
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filename` | `str` | Path to the matching file |
+| `result` | `Any` |  |
+
+#### Example: List
 
 ```python
-search = client.Search().create({
-})
+search_list = client.Search().list()
 ```
 
 
@@ -664,6 +708,15 @@ Create an instance: `system = client.System()`
 | Method | Description |
 | --- | --- |
 | `load(match)` | Load a single entity by match criteria. |
+
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `authenticated` | `bool` | Is your current request authenticated? |
+| `ok` | `str` | 'OK' |
+| `service` | `str` | 'Obsidian Local REST API' |
+| `versions` | `dict` |  |
 
 #### Example: Load
 
@@ -692,7 +745,7 @@ Create an instance: `tag = client.Tag()`
 #### Example: List
 
 ```python
-tags = client.Tag().list()
+tag_list = client.Tag().list()
 ```
 
 
@@ -704,12 +757,12 @@ Create an instance: `vault = client.Vault()`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list()` | List entities, optionally matching the given criteria. |
 | `load(match)` | Load a single entity by match criteria. |
+| `create(data)` | Create a new entity with the given data. |
+| `update(data)` | Update an existing entity. |
 | `patch(data)` | Change part of an existing entity. |
 | `remove(match)` | Remove the matching entity. |
-| `update(data)` | Update an existing entity. |
 
 #### Fields
 
@@ -726,7 +779,7 @@ Create an instance: `vault = client.Vault()`
 | `scope` | `str` | Which part of the target the operation acts on (default `content`). |
 | `target` | `Any` | The node to edit. |
 | `targetType` | `str` | The kind of node to edit. |
-| `value` | `Any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `Any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -738,7 +791,7 @@ vault = client.Vault().load({"id": "vault_id"})
 #### Example: List
 
 ```python
-vaults = client.Vault().list()
+vault_list = client.Vault().list()
 ```
 
 #### Example: Create
@@ -746,7 +799,6 @@ vaults = client.Vault().list()
 ```python
 vault = client.Vault().create({
     "id": "example_id",  # str
-    "destination": {},  # dict
     "operation": "example_operation",  # str
     "target": "example_target",  # Any
     "targetType": "example_targetType",  # str
@@ -755,12 +807,11 @@ vault = client.Vault().create({
 
 ## Features
 
-This SDK ships 9 optional features. Each is **inactive until you
-switch it on**, so an SDK you have not configured behaves exactly as if none of
-them existed — no retries, no cache, no logging, no measurable overhead.
+This SDK ships 9 optional features.
+Each is **inactive until you switch it on**, so an SDK you have not
+configured behaves exactly as if none of them existed, with no measurable overhead.
 
-Activate a feature by name in the client options, alongside the options shown
-above:
+Activate a feature by name in the `feature` client option:
 
 | Feature | What it does |
 |---|---|
@@ -789,6 +840,11 @@ Debug capture.
 | `max` | `100` |
 | `redact` | `['authorization', 'cookie', 'set-cookie', 'api-key', 'apikey', 'x-api-key', 'idempotency-key']` |
 
+| Option | Type |
+|---|---|
+| `now` | function |
+| `onEntry` | function |
+
 Set `feature.debug.active` to enable it, then override any of the options above.
 
 ### idempotency
@@ -802,6 +858,10 @@ Idempotency.
 | `methods` | `['POST', 'PUT', 'PATCH', 'DELETE']` |
 | `ops` | `['create', 'update', 'remove']` |
 
+| Option | Type |
+|---|---|
+| `keygen` | function |
+
 Set `feature.idempotency.active` to enable it, then override any of the options above.
 
 ### metrics
@@ -811,6 +871,11 @@ Metrics.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `now` | function |
+| `sink` | function |
 
 Set `feature.metrics.active` to enable it, then override any of the options above.
 
@@ -825,8 +890,14 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
+
+| Option | Type |
+|---|---|
+| `limit` | number |
+| `ops` | list |
 
 Set `feature.paging.active` to enable it, then override any of the options above.
 
@@ -837,8 +908,13 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
+
+| Option | Type |
+|---|---|
+| `burst` | number |
+| `now` | function |
+| `sleep` | function |
 
 Set `feature.ratelimit.active` to enable it, then override any of the options above.
 
@@ -858,6 +934,11 @@ Retry.
 | `minDelay` | `50` |
 | `retries` | `2` |
 | `statuses` | `[408, 425, 429, 500, 502, 503, 504]` |
+
+| Option | Type |
+|---|---|
+| `jitter` | boolean |
+| `sleep` | function |
 
 Set `feature.retry.active` to enable it, then override any of the options above.
 
@@ -894,6 +975,11 @@ Test transport.
 |---|---|
 | `active` | `false` |
 
+| Option | Type |
+|---|---|
+| `entity` | map |
+| `net` | map |
+
 Set `feature.test.active` to enable it, then override any of the options above.
 
 ### timeout
@@ -905,6 +991,12 @@ Timeout.
 | `active` | `false` |
 | `ms` | `30000` |
 
+| Option | Type |
+|---|---|
+| `clearTimer` | function |
+| `now` | function |
+| `setTimer` | function |
+
 Set `feature.timeout.active` to enable it, then override any of the options above.
 
 `timeout` wraps the transport, so its position among the other
@@ -914,7 +1006,7 @@ activated earlier.
 
 ## Open types
 
-2 fields are carried as open values rather than typed structures.
+3 fields are carried as open values rather than typed structures.
 This follows from the API definition, not from a gap in this SDK: the
 definition describes them with untagged unions —
 `oneOf`/`anyOf` branches with no `discriminator` — so it never states which
@@ -924,6 +1016,7 @@ guarantee.
 
 | Entity | Field | Variants | Nesting |
 | --- | --- | --- | --- |
+| `search` | `result` | 5 | 0 levels |
 | `active` | `destination` | 3 | 2 levels |
 | `vault` | `destination` | 3 | 2 levels |
 
@@ -946,16 +1039,12 @@ feature hook before executing:
 PrePoint → PreSpec → PreRequest → PreResponse → PreResult → PreDone
 ```
 
-- **PrePoint**: Resolves which API endpoint to call based on the
-  operation name and entity configuration.
-- **PreSpec**: Builds the HTTP spec — URL, method, headers, body —
-  from the resolved point and the caller's parameters.
-- **PreRequest**: Sends the HTTP request. Features can intercept here
-  to replace the transport (as TestFeature does with mocks).
+- **PrePoint**: Resolves which API endpoint to call based on the operation name and entity configuration.
+- **PreSpec**: Builds the HTTP spec — URL, method, headers, body — from the resolved point and the caller's parameters.
+- **PreRequest**: Sends the HTTP request. Features can intercept here to replace the transport.
 - **PreResponse**: Parses the raw HTTP response.
 - **PreResult**: Extracts the business data from the parsed response.
-- **PreDone**: Final stage before returning to the caller. Entity
-  state (match, data) is updated here.
+- **PreDone**: Final stage before returning to the caller. Entity state (match, data) is updated here.
 
 If any stage errors, the pipeline short-circuits and the error surfaces
 to the caller — see [Error handling](#error-handling) for how that looks
@@ -986,8 +1075,10 @@ were added, so later features can override earlier ones.
 
 The Python SDK uses plain dicts throughout rather than typed
 objects. This mirrors the dynamic nature of the API and keeps the
-SDK flexible — no code generation is needed when the API schema
-changes.
+SDK flexible: code that works with the dicts needs no regeneration
+when the API schema changes. The typed models in
+`obsidian_sdk/obsidian_types.py` follow the schema only when the
+SDK is regenerated.
 
 Use `helpers.to_map()` to safely validate that a value is a dict.
 
@@ -995,31 +1086,33 @@ Use `helpers.to_map()` to safely validate that a value is a dict.
 
 ```
 py/
-├── obsidian_sdk.py         -- Main SDK module
-├── config.py                    -- Configuration
-├── schema.py                    -- Generated option + entity specs
-├── features.py                  -- Feature factory
-├── core/                        -- Core types and context
-├── entity/                      -- Entity implementations
-├── feature/                     -- Built-in features (Base, Test, Log)
-├── utility/                     -- Utility functions and struct library
-└── test/                        -- Test suites
+├── obsidian_sdk/          -- Main SDK package
+│   ├── __init__.py        -- The SDK class
+│   ├── config.py          -- Configuration
+│   ├── schema.py          -- Generated option + entity specs
+│   ├── features.py        -- Feature factory
+│   ├── obsidian_types.py  -- Typed models (TypedDict)
+│   ├── core/              -- Core types and context
+│   ├── entity/            -- Entity implementations
+│   ├── feature/           -- Feature implementations
+│   └── utility/           -- Utility functions and struct library
+└── test/                  -- Test suites
 ```
 
-The main module (`obsidian_sdk`) exports the SDK class.
-Import entity or utility modules directly only when needed.
+The main module is the package `obsidian_sdk`: its `__init__.py` exports the
+SDK class. Import entity or utility modules directly only when needed.
 
 ### Entity state
 
-Entity instances are stateful. After a successful `load`, the entity
+Entity instances are stateful. After a successful `list`, the entity
 stores the returned data and match criteria internally.
 
 ```python
-entity1 = client.Entity1()
-entity1.load()
+search = client.Search()
+search.list()
 
-# entity1.data_get() now returns the entity1 data from the last load
-# entity1.match_get() returns the last match criteria
+# search.data_get() now returns the search data from the last list
+# search.match_get() returns the last match criteria
 ```
 
 Call `make()` to create a fresh instance with the same configuration
@@ -1028,7 +1121,8 @@ but no stored state.
 ### Direct vs entity access
 
 The entity interface handles URL construction, parameter placement,
-and response parsing automatically. Use it for standard CRUD operations.
+and response parsing automatically. Use it for the operations each
+entity declares.
 
 `direct()` gives full control over the HTTP request. Use it for
 non-standard endpoints, bulk operations, or any path not modelled as

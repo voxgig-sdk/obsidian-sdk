@@ -49,7 +49,7 @@ class TagEntityTest extends TestCase
         $this->assertNotNull($ent);
     }
 
-    // Feature #4: the entity stream(action, ...) method runs the op pipeline
+    // The entity stream(action, ...) method runs the op pipeline
     // and yields result items. With the streaming feature active it yields the
     // feature's incremental output; otherwise it falls back to the materialised
     // list so stream always yields.
@@ -173,6 +173,24 @@ class TagEntityTest extends TestCase
         $this->assertSame(2, $client->_cost["total"]["attempts"]);
     }
 
+    public function test_validate_list_response(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $opts = ["feature" => ["validate" => ["active" => true, "request" => false, "response" => true]]];
+        $listed = ObsidianSDK::test(['entity' => ['tag' => ['v1' => []]]], $opts)->Tag(null)->list(null, null);
+        $this->assertSame(['v1'], array_map(fn($ent) => $ent->data_get()['id'] ?? null, $listed));
+        $err = null;
+        try {
+            ObsidianSDK::test(['entity' => ['tag' => ['v1' => ['count' => 'x']]]], $opts)->Tag(null)->list(null, null);
+        } catch (\Throwable $e) {
+            $err = $e;
+        }
+        $this->assertSame('validate_failed', $err->sdk_code ?? null);
+    }
+
     public function test_validate(): void
     {
         $cfg = ObsidianConfig::shared_config();
@@ -187,6 +205,16 @@ class TagEntityTest extends TestCase
             $err = $e;
         }
         $this->assertSame('validate_failed', $err->sdk_code ?? null);
+    }
+
+    public function test_validate_bare_list(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $client = ObsidianSDK::test(null, ["feature" => ["validate" => ["active" => true]]]);
+        $this->assertIsArray($client->Tag(null)->list(null, null));
     }
 
     public function test_basic_flow(): void
@@ -211,6 +239,9 @@ class TagEntityTest extends TestCase
             $tag_ref01_data = Helpers::to_map($tag_ref01_data_raw[0][1]);
         }
 
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LIST
         $tag_ref01_ent = $client->Tag(null);
         $tag_ref01_match = [];

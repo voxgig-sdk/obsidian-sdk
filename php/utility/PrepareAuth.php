@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 // Obsidian SDK utility: prepare_auth
 
+require_once __DIR__ . '/Param.php';
+
 class ObsidianPrepareAuth
 {
     private const HEADER_AUTH = 'authorization';
@@ -25,6 +27,21 @@ class ObsidianPrepareAuth
 
         $headers = &$spec->headers;
         $options = $ctx->client->options_map();
+
+        $named = [self::HEADER_AUTH, self::authName($options)];
+        $own = [];
+        foreach (ObsidianParam::callArgs($ctx, 'header') as [$_n, $wire, $val]) {
+            if (null !== $val && in_array(strtolower($wire), $named, true)) {
+                $own[] = $val;
+            }
+        }
+        if ([] !== $own) {
+            // A redirect to another origin drops what the registry knows.
+            foreach ($own as $val) {
+                ($ctx->utility->clean_add)($ctx, \Voxgig\Struct\Struct::stringify($val));
+            }
+            return [$spec, null];
+        }
 
         // Public APIs that need no auth omit the options.auth block entirely.
         if (!isset($options['auth']) || $options['auth'] === null) {

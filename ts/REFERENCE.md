@@ -18,13 +18,16 @@ Create a new SDK client instance.
 | Name | Type | Description |
 | --- | --- | --- |
 | `options` | `object` | SDK configuration options. |
+| `options.server` | `object` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `options.apikey` | `string` | API key for authentication. |
-| `options.base` | `string` | Base URL for API requests. |
-| `options.prefix` | `string` | URL prefix appended after base. |
-| `options.suffix` | `string` | URL suffix appended after path. |
-| `options.headers` | `object` | Custom headers for all requests. |
-| `options.feature` | `object` | Feature configuration. |
-| `options.system` | `object` | System overrides (e.g. custom fetch). |
+| `options.base` | `string` | Base URL of the API server. |
+| `options.prefix` | `string` | URL path prefix prepended to all requests. |
+| `options.suffix` | `string` | URL path suffix appended to all requests. |
+| `options.headers` | `object` | Headers sent with every request. |
+| `options.feature` | `object` | Feature activation flags. |
+| `options.extend` | `Feature[]` | Additional feature instances to load. |
+| `options.system` | `object` | System overrides, such as a custom fetch function. |
+| `options.tls` | `object` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Static Methods
@@ -73,18 +76,6 @@ Create a new `Command` entity instance.
 
 **Returns:** `CommandEntity` instance.
 
-#### `Entity1(data?: object)`
-
-Create a new `Entity1` entity instance.
-
-**Parameters:**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `data` | `object` | Initial entity data. |
-
-**Returns:** `Entity1Entity` instance.
-
 #### `Mcp(data?: object)`
 
 Create a new `Mcp` entity instance.
@@ -97,6 +88,18 @@ Create a new `Mcp` entity instance.
 
 **Returns:** `McpEntity` instance.
 
+#### `ObsidianLocalRest(data?: object)`
+
+Create a new `ObsidianLocalRest` entity instance.
+
+**Parameters:**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `data` | `object` | Initial entity data. |
+
+**Returns:** `ObsidianLocalRestEntity` instance.
+
 #### `Open(data?: object)`
 
 Create a new `Open` entity instance.
@@ -108,6 +111,18 @@ Create a new `Open` entity instance.
 | `data` | `object` | Initial entity data. |
 
 **Returns:** `OpenEntity` instance.
+
+#### `Openapi(data?: object)`
+
+Create a new `Openapi` entity instance.
+
+**Parameters:**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `data` | `object` | Initial entity data. |
+
+**Returns:** `OpenapiEntity` instance.
 
 #### `Search(data?: object)`
 
@@ -226,32 +241,17 @@ const active = client.Active()
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `Record<string, any>` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `Record<string, any>` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `string` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `boolean` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
-
-#### `create(data: object, ctrl?: object)`
-
-Create a new entity with the given data. Resolves to the created entity.
-
-```ts
-const result = await client.Active().create({
-  destination: {},
-  operation: 'example_operation',
-  target: 'example_target',
-  targetType: 'example_targetType',
-})
-```
-
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `Buffer`, `Uint8Array`, `ArrayBuffer`, `Blob`, stream or string. A stream is read in full before the request is sent, so that a retry sends the same bytes.
 
 #### `load(match: object, ctrl?: object)`
 
@@ -261,9 +261,33 @@ Load a single entity matching the given criteria. Resolves to the entity, whose 
 const result = await client.Active().load()
 ```
 
+#### `create(data: object, ctrl?: object)`
+
+Create a new entity with the given data. Resolves to the created entity.
+
+```ts
+const result = await client.Active().create({
+  operation: 'example_operation',
+  target: 'example_target',
+  targetType: 'example_targetType',
+})
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `Buffer`, `Uint8Array`, `ArrayBuffer`, `Blob`, stream or string. A stream is read in full before the request is sent, so that a retry sends the same bytes.
+
+#### `update(data: object, ctrl?: object)`
+
+Update an existing entity. Resolves to the updated entity.
+
+```ts
+const result = await client.Active().update({
+  // Fields to update
+})
+```
+
 #### `patch(data: object, ctrl?: object)`
 
-Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Resolves to the patched entity.
+Change part of an existing entity: only the fields given are sent. Resolves to the patched entity.
 
 ```ts
 const result = await client.Active().patch({
@@ -277,16 +301,6 @@ Remove the entity matching the given criteria. Resolves to the entity, marked as
 
 ```ts
 const result = await client.Active().remove()
-```
-
-#### `update(data: object, ctrl?: object)`
-
-Update an existing entity. The data must include the entity `id`. Resolves to the updated entity.
-
-```ts
-const result = await client.Active().update({
-  // Fields to update
-})
 ```
 
 ### Common Methods
@@ -332,6 +346,14 @@ const command = client.Command()
 
 ### Operations
 
+#### `list(match: object, ctrl?: object)`
+
+List entities matching the given criteria. Resolves to an array of entities, one per record.
+
+```ts
+const results = await client.Command().list()
+```
+
 #### `create(data: object, ctrl?: object)`
 
 Create a new entity with the given data. Resolves to the created entity.
@@ -340,14 +362,6 @@ Create a new entity with the given data. Resolves to the created entity.
 const result = await client.Command().create({
   id: 'example_id',
 })
-```
-
-#### `list(match: object, ctrl?: object)`
-
-List entities matching the given criteria. Resolves to an array of entities, one per record.
-
-```ts
-const results = await client.Command().list()
 ```
 
 ### Common Methods
@@ -378,59 +392,6 @@ Return a copy of the entity options.
 
 ---
 
-## Entity1Entity
-
-```ts
-const entity1 = client.Entity1()
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `authenticated` | `boolean` | No | Is your current request authenticated? |
-| `ok` | `string` | No | 'OK' |
-| `service` | `string` | No | 'Obsidian Local REST API' |
-| `versions` | `Record<string, any>` | No |  |
-
-### Operations
-
-#### `load(match: object, ctrl?: object)`
-
-Load a single entity matching the given criteria. Resolves to the entity, whose record `data()` reads.
-
-```ts
-const result = await client.Entity1().load()
-```
-
-### Common Methods
-
-#### `data(data?: object)`
-
-Get or set the entity data. When called with data, sets the entity's
-internal data and returns the current data. When called without
-arguments, returns a copy of the current data.
-
-#### `match(match?: object)`
-
-Get or set the entity match criteria. Works the same as `data()`.
-
-#### `make()`
-
-Create a new `Entity1Entity` instance with the same client and
-options.
-
-#### `client()`
-
-Return the parent `ObsidianSDK` instance.
-
-#### `entopts()`
-
-Return a copy of the entity options.
-
-
----
-
 ## McpEntity
 
 ```ts
@@ -448,6 +409,14 @@ const mcp = client.Mcp()
 
 ### Operations
 
+#### `load(match: object, ctrl?: object)`
+
+Load a single entity matching the given criteria. Resolves to the entity, whose record `data()` reads.
+
+```ts
+const result = await client.Mcp().load({ id: 'mcp_id' })
+```
+
 #### `create(data: object, ctrl?: object)`
 
 Create a new entity with the given data. Resolves to the created entity.
@@ -457,14 +426,6 @@ const result = await client.Mcp().create({
   jsonrpc: 'example_jsonrpc',
   method: 'example_method',
 })
-```
-
-#### `load(match: object, ctrl?: object)`
-
-Load a single entity matching the given criteria. Resolves to the entity, whose record `data()` reads.
-
-```ts
-const result = await client.Mcp().load({ id: 'mcp_id' })
 ```
 
 ### Common Methods
@@ -482,6 +443,50 @@ Get or set the entity match criteria. Works the same as `data()`.
 #### `make()`
 
 Create a new `McpEntity` instance with the same client and
+options.
+
+#### `client()`
+
+Return the parent `ObsidianSDK` instance.
+
+#### `entopts()`
+
+Return a copy of the entity options.
+
+
+---
+
+## ObsidianLocalRestEntity
+
+```ts
+const obsidian_local_rest = client.ObsidianLocalRest()
+```
+
+### Operations
+
+#### `load(match: object, ctrl?: object)`
+
+Load a single entity matching the given criteria. Resolves to the entity, whose record `data()` reads.
+
+```ts
+const result = await client.ObsidianLocalRest().load()
+```
+
+### Common Methods
+
+#### `data(data?: object)`
+
+Get or set the entity data. When called with data, sets the entity's
+internal data and returns the current data. When called without
+arguments, returns a copy of the current data.
+
+#### `match(match?: object)`
+
+Get or set the entity match criteria. Works the same as `data()`.
+
+#### `make()`
+
+Create a new `ObsidianLocalRestEntity` instance with the same client and
 options.
 
 #### `client()`
@@ -547,11 +552,62 @@ Return a copy of the entity options.
 
 ---
 
+## OpenapiEntity
+
+```ts
+const openapi = client.Openapi()
+```
+
+### Operations
+
+#### `load(match: object, ctrl?: object)`
+
+Load a single entity matching the given criteria. Resolves to the entity, whose record `data()` reads.
+
+```ts
+const result = await client.Openapi().load()
+```
+
+### Common Methods
+
+#### `data(data?: object)`
+
+Get or set the entity data. When called with data, sets the entity's
+internal data and returns the current data. When called without
+arguments, returns a copy of the current data.
+
+#### `match(match?: object)`
+
+Get or set the entity match criteria. Works the same as `data()`.
+
+#### `make()`
+
+Create a new `OpenapiEntity` instance with the same client and
+options.
+
+#### `client()`
+
+Return the parent `ObsidianSDK` instance.
+
+#### `entopts()`
+
+Return a copy of the entity options.
+
+
+---
+
 ## SearchEntity
 
 ```ts
 const search = client.Search()
 ```
+
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `string` | Yes | Path to the matching file |
+| `result` | `any` | Yes |  |
 
 ### Actions
 
@@ -575,13 +631,12 @@ const result = await client.Search().create({
 
 ### Operations
 
-#### `create(data: object, ctrl?: object)`
+#### `list(match: object, ctrl?: object)`
 
-Create a new entity with the given data. Resolves to the created entity.
+List entities matching the given criteria. Resolves to an array of entities, one per record.
 
 ```ts
-const result = await client.Search().create({
-})
+const results = await client.Search().list()
 ```
 
 ### Common Methods
@@ -617,6 +672,15 @@ Return a copy of the entity options.
 ```ts
 const system = client.System()
 ```
+
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `boolean` | No | Is your current request authenticated? |
+| `ok` | `string` | No | 'OK' |
+| `service` | `string` | No | 'Obsidian Local REST API' |
+| `versions` | `Record<string, any>` | No |  |
 
 ### Operations
 
@@ -719,7 +783,7 @@ const vault = client.Vault()
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `Record<string, any>` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `Record<string, any>` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `any[]` | No |  |
 | `id` | `string` | No |  |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -728,26 +792,30 @@ const vault = client.Vault()
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-### Operations
+### Actions
 
-#### `create(data: object, ctrl?: object)`
+This entity exposes custom API actions in addition to the standard
+operations. Select one with `$action` in the call's argument; the
+remaining keys are sent as that action's payload.
 
-Create a new entity with the given data. Resolves to the created entity.
+| Action | Route | Call |
+| --- | --- | --- |
+| `vault` | `/vault/{pathToDirectory}/` | `client.Vault().load({ $action: 'vault', ... })` |
+
+An action returns that action's OWN response, which is not necessarily a
+Vault record — check the API definition for its shape.
 
 ```ts
-const result = await client.Vault().create({
-  id: 'example_id',
-  destination: {},
-  operation: 'example_operation',
-  target: 'example_target',
-  targetType: 'example_targetType',
+const result = await client.Vault().load({
+  $action: 'vault',
+  /* ...the action's own arguments */
 })
 ```
 
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `Buffer`, `Uint8Array`, `ArrayBuffer`, `Blob`, stream or string. A stream is read in full before the request is sent, so that a retry sends the same bytes.
+### Operations
 
 #### `list(match: object, ctrl?: object)`
 
@@ -763,6 +831,32 @@ Load a single entity matching the given criteria. Resolves to the entity, whose 
 
 ```ts
 const result = await client.Vault().load({ id: 'vault_id' })
+```
+
+#### `create(data: object, ctrl?: object)`
+
+Create a new entity with the given data. Resolves to the created entity.
+
+```ts
+const result = await client.Vault().create({
+  id: 'example_id',
+  operation: 'example_operation',
+  target: 'example_target',
+  targetType: 'example_targetType',
+})
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `Buffer`, `Uint8Array`, `ArrayBuffer`, `Blob`, stream or string. A stream is read in full before the request is sent, so that a retry sends the same bytes.
+
+#### `update(data: object, ctrl?: object)`
+
+Update an existing entity. The data must include the entity `id`. Resolves to the updated entity.
+
+```ts
+const result = await client.Vault().update({
+  id: 'vault_id',
+  // Fields to update
+})
 ```
 
 #### `patch(data: object, ctrl?: object)`
@@ -782,17 +876,6 @@ Remove the entity matching the given criteria. Resolves to the entity, marked as
 
 ```ts
 const result = await client.Vault().remove({ id: 'vault_id' })
-```
-
-#### `update(data: object, ctrl?: object)`
-
-Update an existing entity. The data must include the entity `id`. Resolves to the updated entity.
-
-```ts
-const result = await client.Vault().update({
-  id: 'vault_id',
-  // Fields to update
-})
 ```
 
 ### Common Methods
@@ -860,10 +943,10 @@ const client = new ObsidianSDK({
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
@@ -874,10 +957,10 @@ a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -955,6 +1038,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -983,6 +1067,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -1014,11 +1099,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -1096,6 +1181,7 @@ its default unless you name it.
 
 - Wraps the transport: its place in the activation order decides what it
   sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `test`
@@ -1123,10 +1209,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`

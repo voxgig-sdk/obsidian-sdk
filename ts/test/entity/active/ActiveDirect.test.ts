@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('ActiveDirect', async () => {
@@ -50,7 +50,7 @@ describe('ActiveDirect', async () => {
 
 
     const result: any = await client.direct({
-      path: 'active',
+      path: 'active/',
       method: 'GET',
       params,
       query,

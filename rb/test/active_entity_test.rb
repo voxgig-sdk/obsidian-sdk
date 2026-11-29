@@ -5,7 +5,7 @@ require "json"
 require_relative "../Obsidian_sdk"
 require_relative "runner"
 
-class ActiveEntityTest < Minitest::Test
+class Obsidian::ActiveEntityTest < Minitest::Test
   # main.kit.test.live.strict is true (the default is true): a live
   # request that fails, or a live test missing an input it needs,
   # fails the test.
@@ -34,42 +34,65 @@ class ActiveEntityTest < Minitest::Test
     setup = active_basic_setup(nil)
     # Per-op sdk-test-control.json skip.
     _live = setup[:live] || false
-    ["create", "update", "load", "remove"].each do |_op|
+    ["patch", "load"].each do |_op|
       _should_skip, _reason = Runner.is_control_skipped("entityOp", "active." + _op, _live ? "live" : "unit")
       if _should_skip
         skip(_reason || "skipped via sdk-test-control.json")
         return
       end
     end
+    if setup[:live] && ENV["VOXGIG_GETONLY_GUARD"] == "TRUE"
+      puts "LIVE STEP {\"id\":\"active.patch.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /active/\"}"
     client = setup[:client]
 
-    # CREATE
-    active_ref01_ent = client.Active(nil)
-    active_ref01_data = Helpers.to_map(Vs.getprop(
-      Vs.getpath(setup[:data], "new.active"), "active_ref01"))
+    # Bootstrap entity data from existing test data.
+    active_ref01_data_raw = Vs.items(Helpers.to_map(
+      Vs.getpath(setup[:data], "existing.active")))
+    active_ref01_data = nil
+    if active_ref01_data_raw.length > 0
+      active_ref01_data = Helpers.to_map(active_ref01_data_raw[0][1])
+    end
 
-    active_ref01_data_result = active_ref01_ent.create(active_ref01_data, nil)
-    active_ref01_data = Helpers.to_map(active_ref01_data_result.respond_to?(:data_get) ? active_ref01_data_result.data_get : active_ref01_data_result)
-    assert !active_ref01_data.nil?
-
-    # UPDATE
-    active_ref01_data_up0_up = {
-    }
-
-    active_ref01_markdef_up0_name = "content"
-    active_ref01_markdef_up0_value = "Mark01-active_ref01_#{setup[:now]}"
-    active_ref01_data_up0_up[active_ref01_markdef_up0_name] = active_ref01_markdef_up0_value
-
-    active_ref01_resdata_up0_result = active_ref01_ent.update(active_ref01_data_up0_up, nil)
-    active_ref01_resdata_up0 = Helpers.to_map(active_ref01_resdata_up0_result.respond_to?(:data_get) ? active_ref01_resdata_up0_result.data_get : active_ref01_resdata_up0_result)
-    assert !active_ref01_resdata_up0.nil?
-    assert_equal active_ref01_resdata_up0[active_ref01_markdef_up0_name], active_ref01_markdef_up0_value
-
+    Runner.live_pace if setup[:live]
     # LOAD
+    active_ref01_ent = client.Active(nil)
     active_ref01_match_dt0 = {}
     active_ref01_data_dt0_loaded = active_ref01_ent.load(active_ref01_match_dt0, nil)
     assert !active_ref01_data_dt0_loaded.nil?
 
+      return
+    end
+
+    client = setup[:client]
+
+    # Bootstrap entity data from existing test data.
+    active_ref01_data_raw = Vs.items(Helpers.to_map(
+      Vs.getpath(setup[:data], "existing.active")))
+    active_ref01_data = nil
+    if active_ref01_data_raw.length > 0
+      active_ref01_data = Helpers.to_map(active_ref01_data_raw[0][1])
+    end
+
+    Runner.live_pace if setup[:live]
+    # PATCH
+    active_ref01_ent = client.Active(nil)
+    active_ref01_data_pt0_up = {
+    }
+
+    active_ref01_markdef_pt0_name = "content"
+    active_ref01_markdef_pt0_value = "Mark01-active_ref01_#{setup[:now]}"
+    active_ref01_data_pt0_up[active_ref01_markdef_pt0_name] = active_ref01_markdef_pt0_value
+
+    active_ref01_resdata_pt0_result = active_ref01_ent.patch(active_ref01_data_pt0_up, nil)
+    active_ref01_resdata_pt0 = Helpers.to_map(active_ref01_resdata_pt0_result.respond_to?(:data_get) ? active_ref01_resdata_pt0_result.data_get : active_ref01_resdata_pt0_result)
+    assert !active_ref01_resdata_pt0.nil?
+    assert_equal active_ref01_resdata_pt0[active_ref01_markdef_pt0_name], active_ref01_markdef_pt0_value
+
+    Runner.live_pace if setup[:live]
+    # LOAD
+    active_ref01_match_dt0 = {}
+    active_ref01_data_dt0_loaded = active_ref01_ent.load(active_ref01_match_dt0, nil)
+    assert !active_ref01_data_dt0_loaded.nil?
 
   end
 end

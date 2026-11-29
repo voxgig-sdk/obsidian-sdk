@@ -24,6 +24,7 @@ class SystemDirectTest < Minitest::Test
       skip(_reason || "skipped via sdk-test-control.json")
       return
     end
+    Runner.live_pace if setup[:live]
     client = setup[:client]
 
     params = {}
@@ -33,7 +34,7 @@ class SystemDirectTest < Minitest::Test
     end
 
     result = client.direct({
-      "path" => "obsidian-local-rest-api.crt",
+      "path" => "/",
       "method" => "GET",
       "params" => params,
       "query" => query,

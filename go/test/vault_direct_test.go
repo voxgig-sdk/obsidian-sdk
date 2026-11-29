@@ -33,11 +33,14 @@ func TestVaultDirect(t *testing.T) {
 			t.Skip(_reason)
 			return
 		}
+		if setup.live {
+			livePace()
+		}
 		client := setup.client
 
 
 		result, err := client.Direct(map[string]any{
-			"path":   "vault",
+			"path":   "vault/",
 			"method": "GET",
 			"params": map[string]any{},
 		})
@@ -91,6 +94,9 @@ func TestVaultDirect(t *testing.T) {
 			t.Skip(_reason)
 			return
 		}
+		if setup.live {
+			livePace()
+		}
 		client := setup.client
 
 		params := map[string]any{}
@@ -98,7 +104,7 @@ func TestVaultDirect(t *testing.T) {
 		if setup.live {
 			listParams := map[string]any{}
 			listResult, listErr := client.Direct(map[string]any{
-				"path":   "vault",
+				"path":   "vault/",
 				"method": "GET",
 				"params": listParams,
 			})
@@ -219,7 +225,7 @@ func vaultDirectSetup(mockres any) *vaultDirectSetupResult {
 		} {
 			mergedOpts[k] = v
 		}
-		client := sdk.NewObsidianSDK(mergedOpts)
+		client := newClient(mergedOpts)
 
 		idmap := map[string]any{}
 		if entidRaw, ok := env["OBSIDIAN_TEST_VAULT_ENTID"]; ok {
@@ -248,7 +254,7 @@ func vaultDirectSetup(mockres any) *vaultDirectSetupResult {
 		}, nil
 	}
 
-	client := sdk.NewObsidianSDK(map[string]any{
+	client := newClient(map[string]any{
 		"base": "http://localhost:8080",
 		"system": map[string]any{
 			"fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),

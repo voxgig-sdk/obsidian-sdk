@@ -15,14 +15,17 @@ class ObsidianContext
   OPMAP_LOCK = Mutex.new
 
   attr_accessor :id, :out, :client, :utility, :ctrl, :meta, :config,
-                :entopts, :options, :entity, :shared, :opmap,
+                :entopts, :options, :cleancfg, :entity, :shared, :opmap,
                 :data, :reqdata, :match, :reqmatch, :point,
-                :spec, :result, :response, :op
+                :spec, :result, :response, :op, :unexpected_fired
 
   def initialize(ctxmap = {}, basectx = nil)
     ctxmap ||= {}
     @id = "C#{rand(10000000..99999999)}"
     @out = {}
+    # Set by make_error as it fires PreUnexpected, which fires once per
+    # operation.
+    @unexpected_fired = false
 
     @client = ObsidianHelpers.get_ctx_prop(ctxmap, "client") || basectx&.client
     @utility = ObsidianHelpers.get_ctx_prop(ctxmap, "utility") || basectx&.utility
@@ -34,6 +37,8 @@ class ObsidianContext
       @ctrl.explain = ctrl_raw["explain"] if ctrl_raw["explain"].is_a?(Hash)
       @ctrl.actor = ctrl_raw["actor"] if ctrl_raw.key?("actor")
       @ctrl.paging = ctrl_raw["paging"] if ctrl_raw["paging"].is_a?(Hash)
+      @ctrl.signal = ctrl_raw["signal"] if ctrl_raw.key?("signal")
+      @ctrl.accept = ctrl_raw["accept"] if ctrl_raw["accept"].is_a?(String)
     elsif basectx&.ctrl && ObsidianHelpers.get_ctx_prop(ctxmap, "opname").nil?
       @ctrl = basectx.ctrl
     end
@@ -49,6 +54,9 @@ class ObsidianContext
 
     o = ObsidianHelpers.get_ctx_prop(ctxmap, "options")
     @options = o.is_a?(Hash) ? o : basectx&.options
+
+    # The clean registry, beside the options rather than in them.
+    @cleancfg = ObsidianHelpers.get_ctx_prop(ctxmap, "cleancfg") || basectx&.cleancfg
 
     e = ObsidianHelpers.get_ctx_prop(ctxmap, "entity")
     @entity = e || basectx&.entity
@@ -91,13 +99,13 @@ class ObsidianContext
     return cached if cached
     return ObsidianOperation.new({}) if opname.empty?
 
-    opcfg = VoxgigStruct.getpath(@config, "entity.#{entname}.op.#{opname}")
+    opcfg = ObsidianStruct.getpath(@config, "entity.#{entname}.op.#{opname}")
 
     input = (opname == "update" || opname == "create" || opname == "patch") ? "data" : "match"
 
     points = []
     if opcfg.is_a?(Hash)
-      t = VoxgigStruct.getprop(opcfg, "points")
+      t = ObsidianStruct.getprop(opcfg, "points")
       points = t if t.is_a?(Array)
     end
 
@@ -112,7 +120,7 @@ class ObsidianContext
   end
 
   def make_error(code, msg)
-    ObsidianError.new(code, msg, self)
+    ObsidianError.new(msg, code: code, ctx: self)
   end
 
   # The serialised context leaves the pipeline (a logger, an error dump), so
@@ -136,7 +144,7 @@ class ObsidianContext
   end
 
   def to_s
-    "Context " + VoxgigStruct.jsonify(to_h)
+    "Context " + ObsidianStruct.jsonify(to_h)
   end
 
   def inspect

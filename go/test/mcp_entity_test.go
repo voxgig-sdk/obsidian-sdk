@@ -53,7 +53,7 @@ func TestMcpEntity(t *testing.T) {
 		if setup.live {
 			_mode = "live"
 		}
-		for _, _op := range []string{"create", "load"} {
+		for _, _op := range []string{"create"} {
 			if _shouldSkip, _reason := isControlSkipped("entityOp", "mcp." + _op, _mode); _shouldSkip {
 				if _reason == "" {
 					_reason = "skipped via sdk-test-control.json"
@@ -62,9 +62,18 @@ func TestMcpEntity(t *testing.T) {
 				return
 			}
 		}
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"mcp.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /mcp/\"}")
+			t.Skip("Live coverage incomplete: mcp.create.0 excluded (GET-only live run: needs POST /mcp/)")
+			return
+		}
+
 		client := setup.client
 		_ = client
 
+		if setup.live {
+			livePace()
+		}
 		// CREATE
 		mcpRef01Ent := client.Mcp(nil)
 		mcpRef01Data := core.ToMapAny(vs.GetProp(
@@ -80,22 +89,6 @@ func TestMcpEntity(t *testing.T) {
 		}
 		if mcpRef01Data["id"] == nil {
 			t.Fatal("expected created entity to have an id")
-		}
-
-		// LOAD
-		mcpRef01MatchDt0 := map[string]any{
-			"id": mcpRef01Data["id"],
-		}
-		mcpRef01DataDt0Loaded, err := mcpRef01Ent.Load(mcpRef01MatchDt0, nil)
-		if err != nil {
-			t.Fatalf("load failed: %v", err)
-		}
-		mcpRef01DataDt0LoadResult := core.ToMapAny(entityData(mcpRef01DataDt0Loaded))
-		if mcpRef01DataDt0LoadResult == nil {
-			t.Fatal("expected load result to be a map")
-		}
-		if mcpRef01DataDt0LoadResult["id"] != mcpRef01Data["id"] {
-			t.Fatal("expected load result id to match")
 		}
 
 	})
@@ -177,7 +170,7 @@ func mcpBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

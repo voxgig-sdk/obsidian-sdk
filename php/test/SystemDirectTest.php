@@ -30,6 +30,9 @@ class SystemDirectTest extends TestCase
             $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
             return;
         }
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         $client = $setup["client"];
 
         $params = [];
@@ -39,7 +42,7 @@ class SystemDirectTest extends TestCase
         }
 
         $result = $client->direct([
-            "path" => "obsidian-local-rest-api.crt",
+            "path" => "/",
             "method" => "GET",
             "params" => $params,
             "query" => $query,

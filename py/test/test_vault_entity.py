@@ -48,7 +48,7 @@ class TestVaultEntity:
         assert ent is not None
 
     def test_should_stream(self):
-        # Feature #4: the entity stream(action, ...) method runs the op
+        # The entity stream(action, ...) method runs the op
         # pipeline and yields result items. With the streaming feature active
         # it yields the feature's incremental output; otherwise it falls back
         # to the materialised list so stream always yields.
@@ -114,6 +114,16 @@ class TestVaultEntity:
         assert client.Vault(None).list(None, {"throw": False}) is None
         assert fired < hook.unexpected
 
+    def test_should_validate_each_listed_record(self):
+        if "validate" not in (shared_config().get("feature") or {}):
+            pytest.skip("feature not present in this SDK: validate")
+        opts = {"feature": {"validate": {"active": True, "request": False, "response": True}}}
+        listed = ObsidianSDK.test({"entity": {"vault": {"v1": {"operation": "x", "target": "x", "targetType": "x", "value": "x"}}}}, opts).Vault(None).list(None, None)
+        assert ["v1"] == [ent.data_get().get("id") for ent in listed]
+        with pytest.raises(Exception) as err:
+            ObsidianSDK.test({"entity": {"vault": {"v1": {"operation": "x", "target": "x", "targetType": "x", "value": "x", "content": 1}}}}, opts).Vault(None).list(None, None)
+        assert "validate_failed" == getattr(err.value, "code", None)
+
     def test_should_refuse_an_invalid_request(self):
         if "validate" not in (shared_config().get("feature") or {}):
             pytest.skip("feature not present in this SDK: validate")
@@ -129,11 +139,15 @@ class TestVaultEntity:
         # multiple ops; skipping any one skips the whole flow (steps depend
         # on each other).
         _live = setup.get("live", False)
-        for _op in ["list", "update", "load", "remove"]:
+        for _op in ["list", "patch", "load"]:
             _skip, _reason = runner.is_control_skipped("entityOp", "vault." + _op, "live" if _live else "unit")
             if _skip:
                 pytest.skip(_reason or "skipped via sdk-test-control.json")
                 return
+        if setup["live"] and os.environ.get("VOXGIG_GETONLY_GUARD") == "TRUE":
+            print("LIVE STEP {\"id\":\"vault.patch.1\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /vault/{filename}\"}")
+            return self._run_get_only_flow(setup)
+
         if setup["live"]:
             runner.live_miss(LIVE_STRICT, "Live entity test blocked: " + "the flow updates a vault record it did not create")
         client = setup["client"]
@@ -145,6 +159,8 @@ class TestVaultEntity:
         if len(vault_ref01_data_raw) > 0:
             vault_ref01_data = helpers.to_map(vault_ref01_data_raw[0][1])
 
+        if setup["live"]:
+            runner.live_pace()
         # LIST
         vault_ref01_ent = client.Vault(None)
         vault_ref01_match = {}
@@ -152,20 +168,25 @@ class TestVaultEntity:
         vault_ref01_list_result = vault_ref01_ent.list(vault_ref01_match, None)
         assert isinstance(vault_ref01_list_result, list)
 
-        # UPDATE
-        vault_ref01_data_up0_up = {
+        if setup["live"]:
+            runner.live_pace()
+        # PATCH
+        vault_ref01_data_pt0_up = {
             "id": vault_ref01_data["id"],
         }
 
-        vault_ref01_markdef_up0_name = "content"
-        vault_ref01_markdef_up0_value = "Mark01-vault_ref01_" + str(setup["now"])
-        vault_ref01_data_up0_up[vault_ref01_markdef_up0_name] = vault_ref01_markdef_up0_value
+        vault_ref01_markdef_pt0_name = "content"
+        vault_ref01_markdef_pt0_value = "Mark01-vault_ref01_" + str(setup["now"])
+        vault_ref01_data_pt0_up[vault_ref01_markdef_pt0_name] = vault_ref01_markdef_pt0_value
 
-        vault_ref01_resdata_up0 = helpers.to_map(runner.entity_data(vault_ref01_ent.update(vault_ref01_data_up0_up, None)))
-        assert vault_ref01_resdata_up0 is not None
-        assert vault_ref01_resdata_up0["id"] == vault_ref01_data_up0_up["id"]
-        assert vault_ref01_resdata_up0[vault_ref01_markdef_up0_name] == vault_ref01_markdef_up0_value
+        vault_ref01_resdata_pt0 = helpers.to_map(runner.entity_data(vault_ref01_ent.patch(vault_ref01_data_pt0_up, None)))
+        assert vault_ref01_resdata_pt0 is not None
+        if not setup["live"]:
+            assert runner.live_same_id(vault_ref01_resdata_pt0.get("id"), vault_ref01_data_pt0_up["id"])
+        assert vault_ref01_resdata_pt0[vault_ref01_markdef_pt0_name] == vault_ref01_markdef_pt0_value
 
+        if setup["live"]:
+            runner.live_pace()
         # LOAD
         vault_ref01_match_dt0 = {
             "id": vault_ref01_data["id"],
@@ -173,7 +194,46 @@ class TestVaultEntity:
         vault_ref01_data_dt0_loaded = vault_ref01_ent.load(vault_ref01_match_dt0, None)
         vault_ref01_data_dt0_load_result = helpers.to_map(runner.entity_data(vault_ref01_data_dt0_loaded))
         assert vault_ref01_data_dt0_load_result is not None
-        assert vault_ref01_data_dt0_load_result["id"] == vault_ref01_data["id"]
+        if not setup["live"]:
+            assert runner.live_same_id(vault_ref01_data_dt0_load_result.get("id"), vault_ref01_data["id"])
+
+
+    def _run_get_only_flow(self, setup):
+        client = setup["client"]
+        if setup["live"]:
+            _live_id = None if setup.get("synthetic_only") else setup["idmap"].get("vault01")
+            runner.live_pace()
+            runner.live_existing(setup, LIVE_STRICT, "vault",
+                                 lambda: client.Vault(None).list({}, None),
+                                 "id", _live_id)
+
+        # Bootstrap entity data from existing test data.
+        vault_ref01_data_raw = vs.items(helpers.to_map(
+            vs.getpath(setup["data"], "existing.vault")))
+        vault_ref01_data = None
+        if len(vault_ref01_data_raw) > 0:
+            vault_ref01_data = helpers.to_map(vault_ref01_data_raw[0][1])
+
+        if setup["live"]:
+            runner.live_pace()
+        # LIST
+        vault_ref01_ent = client.Vault(None)
+        vault_ref01_match = {}
+
+        vault_ref01_list_result = vault_ref01_ent.list(vault_ref01_match, None)
+        assert isinstance(vault_ref01_list_result, list)
+
+        if setup["live"]:
+            runner.live_pace()
+        # LOAD
+        vault_ref01_match_dt0 = {
+            "id": vault_ref01_data["id"],
+        }
+        vault_ref01_data_dt0_loaded = vault_ref01_ent.load(vault_ref01_match_dt0, None)
+        vault_ref01_data_dt0_load_result = helpers.to_map(runner.entity_data(vault_ref01_data_dt0_loaded))
+        assert vault_ref01_data_dt0_load_result is not None
+        if not setup["live"]:
+            assert runner.live_same_id(vault_ref01_data_dt0_load_result.get("id"), vault_ref01_data["id"])
 
 
 

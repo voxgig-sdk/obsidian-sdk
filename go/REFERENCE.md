@@ -1,6 +1,6 @@
-# Obsidian Golang SDK Reference
+# Obsidian Go SDK Reference
 
-Complete API reference for the Obsidian Golang SDK.
+Complete API reference for the Obsidian Go SDK.
 
 
 ## ObsidianSDK
@@ -8,7 +8,7 @@ Complete API reference for the Obsidian Golang SDK.
 ### Constructor
 
 ```go
-func NewObsidianSDK(options map[string]any) *ObsidianSDK
+func NewObsidianSDK(options map[string]any) (*ObsidianSDK, error)
 ```
 
 Create a new SDK client instance.
@@ -18,13 +18,16 @@ Create a new SDK client instance.
 | Name | Type | Description |
 | --- | --- | --- |
 | `options` | `map[string]any` | SDK configuration options. |
+| `options["server"]` | `map[string]any` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `options["apikey"]` | `string` | API key for authentication. |
-| `options["base"]` | `string` | Base URL for API requests. |
-| `options["prefix"]` | `string` | URL prefix appended after base. |
-| `options["suffix"]` | `string` | URL suffix appended after path. |
-| `options["headers"]` | `map[string]any` | Custom headers for all requests. |
-| `options["feature"]` | `map[string]any` | Feature configuration. |
-| `options["system"]` | `map[string]any` | System overrides (e.g. custom fetch). |
+| `options["base"]` | `string` | Base URL of the API server. |
+| `options["prefix"]` | `string` | URL path prefix prepended to all requests. |
+| `options["suffix"]` | `string` | URL path suffix appended to all requests. |
+| `options["headers"]` | `map[string]any` | Headers sent with every request. |
+| `options["feature"]` | `map[string]any` | Feature activation flags. |
+| `options["extend"]` | `[]any` | Additional feature instances to load. |
+| `options["system"]` | `map[string]any` | System overrides, such as a custom fetch function. |
+| `options["tls"]` | `map[string]any` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Static Methods
@@ -48,39 +51,43 @@ client := sdk.TestSDK(testopts, sdkopts)
 
 ### Instance Methods
 
-#### `Active(data map[string]any) ObsidianEntity`
+#### `Active(data map[string]any) ObsidianEntityBase`
 
 Create a new `Active` entity instance. Pass `nil` for no initial data.
 
-#### `Command(data map[string]any) ObsidianEntity`
+#### `Command(data map[string]any) ObsidianEntityBase`
 
 Create a new `Command` entity instance. Pass `nil` for no initial data.
 
-#### `Entity1(data map[string]any) ObsidianEntity`
-
-Create a new `Entity1` entity instance. Pass `nil` for no initial data.
-
-#### `Mcp(data map[string]any) ObsidianEntity`
+#### `Mcp(data map[string]any) ObsidianEntityBase`
 
 Create a new `Mcp` entity instance. Pass `nil` for no initial data.
 
-#### `Open(data map[string]any) ObsidianEntity`
+#### `ObsidianLocalRest(data map[string]any) ObsidianEntityBase`
+
+Create a new `ObsidianLocalRest` entity instance. Pass `nil` for no initial data.
+
+#### `Open(data map[string]any) ObsidianEntityBase`
 
 Create a new `Open` entity instance. Pass `nil` for no initial data.
 
-#### `Search(data map[string]any) ObsidianEntity`
+#### `Openapi(data map[string]any) ObsidianEntityBase`
+
+Create a new `Openapi` entity instance. Pass `nil` for no initial data.
+
+#### `Search(data map[string]any) ObsidianEntityBase`
 
 Create a new `Search` entity instance. Pass `nil` for no initial data.
 
-#### `System(data map[string]any) ObsidianEntity`
+#### `System(data map[string]any) ObsidianEntityBase`
 
 Create a new `System` entity instance. Pass `nil` for no initial data.
 
-#### `Tag(data map[string]any) ObsidianEntity`
+#### `Tag(data map[string]any) ObsidianEntityBase`
 
 Create a new `Tag` entity instance. Pass `nil` for no initial data.
 
-#### `Vault(data map[string]any) ObsidianEntity`
+#### `Vault(data map[string]any) ObsidianEntityBase`
 
 Create a new `Vault` entity instance. Pass `nil` for no initial data.
 
@@ -133,14 +140,14 @@ fmt.Println(active.GetName()) // "active"
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `map[string]any` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `map[string]any` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `string` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `bool` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
@@ -163,7 +170,6 @@ Create a new entity with the given data. Returns the created entity; `err` is no
 
 ```go
 result, err := client.Active(nil).Create(map[string]any{
-    "destination": map[string]any{},
     "operation": "example_operation",
     "target": "example_target",
     "targetType": "example_targetType",
@@ -178,7 +184,7 @@ Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `[]byte`, a 
 
 #### `Update(reqdata, ctrl map[string]any) (any, error)`
 
-Update an existing entity. The data must include the entity `id`. Returns the updated entity; `err` is non-nil on failure.
+Update an existing entity. Returns the updated entity; `err` is non-nil on failure.
 
 ```go
 result, err := client.Active(nil).Update(map[string]any{
@@ -192,7 +198,7 @@ fmt.Println(result.(sdk.Entity).Data())
 
 #### `Patch(reqdata, ctrl map[string]any) (any, error)`
 
-Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Returns the patched entity; `err` is non-nil on failure.
+Change part of an existing entity: only the fields given are sent. Returns the patched entity; `err` is non-nil on failure.
 
 ```go
 result, err := client.Active(nil).Patch(map[string]any{
@@ -324,68 +330,6 @@ Return the entity name.
 
 ---
 
-## Entity1Entity
-
-```go
-entity1 := client.Entity1(nil)
-fmt.Println(entity1.GetName()) // "entity1"
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `authenticated` | `bool` | No | Is your current request authenticated? |
-| `ok` | `string` | No | 'OK' |
-| `service` | `string` | No | 'Obsidian Local REST API' |
-| `versions` | `map[string]any` | No |  |
-
-### Operations
-
-#### `Load(reqmatch, ctrl map[string]any) (any, error)`
-
-Load a single entity matching the given criteria. Returns the entity, whose record `Data()` reads; `err` is non-nil on failure.
-
-```go
-result, err := client.Entity1(nil).Load(nil, nil)
-if err != nil {
-    panic(err)
-}
-fmt.Println(result.(sdk.Entity).Data())
-```
-
-### Common Methods
-
-#### `Data(args ...any) any`
-
-Get or set the entity data. When called with data, sets the entity's
-internal data and returns the current data. When called without
-arguments, returns a copy of the current data.
-
-#### `Match(args ...any) any`
-
-Get or set the entity match criteria. Works the same as `Data()`.
-
-#### `Make() Entity`
-
-Create a new `Entity1Entity` instance with the same client and
-options.
-
-#### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`
-
-Run an operation through the pipeline and send its result items on the
-returned channel, which closes when the stream ends. A `StreamItem` holds
-one item in `Item`, or in `Err` the error that ended the stream: the
-error the operation itself would return, sent as the last value. Under
-`throw: false` in `callopts["ctrl"]`, no error is sent.
-
-#### `GetName() string`
-
-Return the entity name.
-
-
----
-
 ## McpEntity
 
 ```go
@@ -446,6 +390,59 @@ Get or set the entity match criteria. Works the same as `Data()`.
 #### `Make() Entity`
 
 Create a new `McpEntity` instance with the same client and
+options.
+
+#### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`
+
+Run an operation through the pipeline and send its result items on the
+returned channel, which closes when the stream ends. A `StreamItem` holds
+one item in `Item`, or in `Err` the error that ended the stream: the
+error the operation itself would return, sent as the last value. Under
+`throw: false` in `callopts["ctrl"]`, no error is sent.
+
+#### `GetName() string`
+
+Return the entity name.
+
+
+---
+
+## ObsidianLocalRestEntity
+
+```go
+obsidianLocalRest := client.ObsidianLocalRest(nil)
+fmt.Println(obsidianLocalRest.GetName()) // "obsidian_local_rest"
+```
+
+### Operations
+
+#### `Load(reqmatch, ctrl map[string]any) (any, error)`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `Data()` reads; `err` is non-nil on failure.
+
+```go
+result, err := client.ObsidianLocalRest(nil).Load(nil, nil)
+if err != nil {
+    panic(err)
+}
+fmt.Println(result.(sdk.Entity).Data())
+```
+
+### Common Methods
+
+#### `Data(args ...any) any`
+
+Get or set the entity data. When called with data, sets the entity's
+internal data and returns the current data. When called without
+arguments, returns a copy of the current data.
+
+#### `Match(args ...any) any`
+
+Get or set the entity match criteria. Works the same as `Data()`.
+
+#### `Make() Entity`
+
+Create a new `ObsidianLocalRestEntity` instance with the same client and
 options.
 
 #### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`
@@ -524,6 +521,59 @@ Return the entity name.
 
 ---
 
+## OpenapiEntity
+
+```go
+openapi := client.Openapi(nil)
+fmt.Println(openapi.GetName()) // "openapi"
+```
+
+### Operations
+
+#### `Load(reqmatch, ctrl map[string]any) (any, error)`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `Data()` reads; `err` is non-nil on failure.
+
+```go
+result, err := client.Openapi(nil).Load(nil, nil)
+if err != nil {
+    panic(err)
+}
+fmt.Println(result.(sdk.Entity).Data())
+```
+
+### Common Methods
+
+#### `Data(args ...any) any`
+
+Get or set the entity data. When called with data, sets the entity's
+internal data and returns the current data. When called without
+arguments, returns a copy of the current data.
+
+#### `Match(args ...any) any`
+
+Get or set the entity match criteria. Works the same as `Data()`.
+
+#### `Make() Entity`
+
+Create a new `OpenapiEntity` instance with the same client and
+options.
+
+#### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`
+
+Run an operation through the pipeline and send its result items on the
+returned channel, which closes when the stream ends. A `StreamItem` holds
+one item in `Item`, or in `Err` the error that ended the stream: the
+error the operation itself would return, sent as the last value. Under
+`throw: false` in `callopts["ctrl"]`, no error is sent.
+
+#### `GetName() string`
+
+Return the entity name.
+
+
+---
+
 ## SearchEntity
 
 ```go
@@ -531,19 +581,27 @@ search := client.Search(nil)
 fmt.Println(search.GetName()) // "search"
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `string` | Yes | Path to the matching file |
+| `result` | `any` | Yes |  |
+
 ### Operations
 
-#### `Create(reqdata, ctrl map[string]any) (any, error)`
+#### `List(reqmatch, ctrl map[string]any) (any, error)`
 
-Create a new entity with the given data. Returns the created entity; `err` is non-nil on failure.
+List entities matching the given criteria. Returns a `[]any` of entities, one per record; `err` is non-nil on failure.
 
 ```go
-result, err := client.Search(nil).Create(map[string]any{
-}, nil)
+results, err := client.Search(nil).List(nil, nil)
 if err != nil {
     panic(err)
 }
-fmt.Println(result.(sdk.Entity).Data())
+for _, item := range results.([]any) {
+    fmt.Println(item.(sdk.Entity).Data())
+}
 ```
 
 ### Common Methods
@@ -584,6 +642,15 @@ Return the entity name.
 system := client.System(nil)
 fmt.Println(system.GetName()) // "system"
 ```
+
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `bool` | No | Is your current request authenticated? |
+| `ok` | `string` | No | 'OK' |
+| `service` | `string` | No | 'Obsidian Local REST API' |
+| `versions` | `map[string]any` | No |  |
 
 ### Operations
 
@@ -706,7 +773,7 @@ fmt.Println(vault.GetName()) // "vault"
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `map[string]any` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `map[string]any` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `[]any` | No |  |
 | `id` | `string` | No |  |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -715,7 +782,7 @@ fmt.Println(vault.GetName()) // "vault"
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
@@ -753,7 +820,6 @@ Create a new entity with the given data. Returns the created entity; `err` is no
 ```go
 result, err := client.Vault(nil).Create(map[string]any{
     "id": "example_id",
-    "destination": map[string]any{},
     "operation": "example_operation",
     "target": "example_target",
     "targetType": "example_targetType",
@@ -858,7 +924,7 @@ Return the entity name.
 Features are activated via the `feature` option:
 
 ```go
-client := sdk.NewObsidianSDK(map[string]any{
+client, err := sdk.NewObsidianSDK(map[string]any{
     "feature": map[string]any{
         "debug": map[string]any{"active": true},
         "idempotency": map[string]any{"active": true},
@@ -871,16 +937,19 @@ client := sdk.NewObsidianSDK(map[string]any{
         "timeout": map[string]any{"active": true},
     },
 })
+if err != nil {
+    panic(err)
+}
 ```
 
 
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
@@ -891,10 +960,10 @@ a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -972,6 +1041,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -1000,6 +1070,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -1031,11 +1102,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -1113,6 +1184,7 @@ its default unless you name it.
 
 - Wraps the transport: its place in the activation order decides what it
   sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `test`
@@ -1140,10 +1212,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`

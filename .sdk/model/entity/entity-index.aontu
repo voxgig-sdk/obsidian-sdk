@@ -2,9 +2,10 @@
 
 @"./active.aontu"
 @"./command.aontu"
-@"./entity1.aontu"
 @"./mcp.aontu"
+@"./obsidian_local_rest.aontu"
 @"./open.aontu"
+@"./openapi.aontu"
 @"./search.aontu"
 @"./system.aontu"
 @"./tag.aontu"

@@ -49,7 +49,7 @@ class CommandEntityTest extends TestCase
         $this->assertNotNull($ent);
     }
 
-    // Feature #4: the entity stream(action, ...) method runs the op pipeline
+    // The entity stream(action, ...) method runs the op pipeline
     // and yields result items. With the streaming feature active it yields the
     // feature's incremental output; otherwise it falls back to the materialised
     // list so stream always yields.
@@ -173,6 +173,24 @@ class CommandEntityTest extends TestCase
         $this->assertSame(2, $client->_cost["total"]["attempts"]);
     }
 
+    public function test_validate_list_response(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $opts = ["feature" => ["validate" => ["active" => true, "request" => false, "response" => true]]];
+        $listed = ObsidianSDK::test(['entity' => ['command' => ['v1' => []]]], $opts)->Command(null)->list(null, null);
+        $this->assertSame(['v1'], array_map(fn($ent) => $ent->data_get()['id'] ?? null, $listed));
+        $err = null;
+        try {
+            ObsidianSDK::test(['entity' => ['command' => ['v1' => ['name' => 1]]]], $opts)->Command(null)->list(null, null);
+        } catch (\Throwable $e) {
+            $err = $e;
+        }
+        $this->assertSame('validate_failed', $err->sdk_code ?? null);
+    }
+
     public function test_validate(): void
     {
         $cfg = ObsidianConfig::shared_config();
@@ -189,6 +207,16 @@ class CommandEntityTest extends TestCase
         $this->assertSame('validate_failed', $err->sdk_code ?? null);
     }
 
+    public function test_validate_bare_list(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $client = ObsidianSDK::test(null, ["feature" => ["validate" => ["active" => true]]]);
+        $this->assertIsArray($client->Command(null)->list(null, null));
+    }
+
     public function test_basic_flow(): void
     {
         $setup = command_basic_setup(null);
@@ -201,6 +229,8 @@ class CommandEntityTest extends TestCase
                 return;
             }
         }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"command.create.0","state":"excluded","attempted":false,"reason":"GET-only live run: needs POST /commands/{commandId}/"}' . "\n");
         $client = $setup["client"];
 
         // Bootstrap entity data from existing test data.
@@ -211,6 +241,32 @@ class CommandEntityTest extends TestCase
             $command_ref01_data = Helpers::to_map($command_ref01_data_raw[0][1]);
         }
 
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // LIST
+        $command_ref01_ent = $client->Command(null);
+        $command_ref01_match = [];
+
+        $command_ref01_list_result = $command_ref01_ent->list($command_ref01_match, null);
+        $this->assertIsArray($command_ref01_list_result);
+
+            return;
+        }
+
+        $client = $setup["client"];
+
+        // Bootstrap entity data from existing test data.
+        $command_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.command")));
+        $command_ref01_data = null;
+        if (count($command_ref01_data_raw) > 0) {
+            $command_ref01_data = Helpers::to_map($command_ref01_data_raw[0][1]);
+        }
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LIST
         $command_ref01_ent = $client->Command(null);
         $command_ref01_match = [];

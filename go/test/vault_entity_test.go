@@ -45,7 +45,7 @@ func TestVaultEntity(t *testing.T) {
 		}
 	})
 
-	// Feature #4: the entity Stream(action, ...) method runs the op pipeline and
+	// The entity Stream(action, ...) method runs the op pipeline and
 	// returns a channel over result items. With the streaming feature active it
 	// yields the feature's incremental output; otherwise it falls back to the
 	// materialised list so Stream always yields.
@@ -191,7 +191,7 @@ func TestVaultEntity(t *testing.T) {
 		if setup.live {
 			_mode = "live"
 		}
-		for _, _op := range []string{"list", "update", "load", "remove"} {
+		for _, _op := range []string{"list", "patch", "load"} {
 			if _shouldSkip, _reason := isControlSkipped("entityOp", "vault." + _op, _mode); _shouldSkip {
 				if _reason == "" {
 					_reason = "skipped via sdk-test-control.json"
@@ -200,6 +200,70 @@ func TestVaultEntity(t *testing.T) {
 				return
 			}
 		}
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"vault.patch.1\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /vault/{filename}\"}")
+		client := setup.client
+		_ = client
+		if setup.live {
+			var _liveId any
+			if !setup.syntheticOnly {
+				_liveId = setup.idmap["vault01"]
+			}
+			livePace()
+			liveExisting(t, vaultEntityLiveStrict, setup.data, "vault", "id", _liveId,
+				func() (any, error) {
+					return client.Vault(nil).List(map[string]any{}, nil)
+				})
+		}
+
+		// Bootstrap entity data from existing test data (no create step in flow).
+		vaultRef01DataRaw := vs.Items(core.ToMapAny(vs.GetPath(setup.data, "existing.vault")))
+		var vaultRef01Data map[string]any
+		if len(vaultRef01DataRaw) > 0 {
+			vaultRef01Data = core.ToMapAny(vaultRef01DataRaw[0][1])
+		}
+		// Discard guards against Go's unused-var check when the flow's steps
+		// happen not to consume the bootstrap data (e.g. list-only flows).
+		_ = vaultRef01Data
+
+		if setup.live {
+			livePace()
+		}
+		// LIST
+		vaultRef01Ent := client.Vault(nil)
+		vaultRef01Match := map[string]any{}
+
+		vaultRef01ListResult, err := vaultRef01Ent.List(vaultRef01Match, nil)
+		if err != nil {
+			t.Fatalf("list failed: %v", err)
+		}
+		_, vaultRef01ListOk := vaultRef01ListResult.([]any)
+		if !vaultRef01ListOk {
+			t.Fatalf("expected list result to be an array, got %T", vaultRef01ListResult)
+		}
+
+		if setup.live {
+			livePace()
+		}
+		// LOAD
+		vaultRef01MatchDt0 := map[string]any{
+			"id": vaultRef01Data["id"],
+		}
+		vaultRef01DataDt0Loaded, err := vaultRef01Ent.Load(vaultRef01MatchDt0, nil)
+		if err != nil {
+			t.Fatalf("load failed: %v", err)
+		}
+		vaultRef01DataDt0LoadResult := core.ToMapAny(entityData(vaultRef01DataDt0Loaded))
+		if vaultRef01DataDt0LoadResult == nil {
+			t.Fatal("expected load result to be a map")
+		}
+		if !setup.live && !liveSameId(vaultRef01DataDt0LoadResult["id"], vaultRef01Data["id"]) {
+			t.Fatal("expected load result id to match")
+		}
+
+		return
+		}
+
 		if setup.live {
 			liveMiss(t, vaultEntityLiveStrict, "Live entity test blocked: %s", "the flow updates a vault record it did not create")
 		}
@@ -216,6 +280,9 @@ func TestVaultEntity(t *testing.T) {
 		// happen not to consume the bootstrap data (e.g. list-only flows).
 		_ = vaultRef01Data
 
+		if setup.live {
+			livePace()
+		}
 		// LIST
 		vaultRef01Ent := client.Vault(nil)
 		vaultRef01Match := map[string]any{}
@@ -229,30 +296,36 @@ func TestVaultEntity(t *testing.T) {
 			t.Fatalf("expected list result to be an array, got %T", vaultRef01ListResult)
 		}
 
-		// UPDATE
-		vaultRef01DataUp0Up := map[string]any{
+		if setup.live {
+			livePace()
+		}
+		// PATCH
+		vaultRef01DataPt0Up := map[string]any{
 			"id": vaultRef01Data["id"],
 		}
 
-		vaultRef01MarkdefUp0Name := "content"
-		vaultRef01MarkdefUp0Value := fmt.Sprintf("Mark01-vault_ref01_%d", setup.now)
-		vaultRef01DataUp0Up[vaultRef01MarkdefUp0Name] = vaultRef01MarkdefUp0Value
+		vaultRef01MarkdefPt0Name := "content"
+		vaultRef01MarkdefPt0Value := fmt.Sprintf("Mark01-vault_ref01_%d", setup.now)
+		vaultRef01DataPt0Up[vaultRef01MarkdefPt0Name] = vaultRef01MarkdefPt0Value
 
-		vaultRef01ResdataUp0Result, err := vaultRef01Ent.Update(vaultRef01DataUp0Up, nil)
+		vaultRef01ResdataPt0Result, err := vaultRef01Ent.Patch(vaultRef01DataPt0Up, nil)
 		if err != nil {
-			t.Fatalf("update failed: %v", err)
+			t.Fatalf("patch failed: %v", err)
 		}
-		vaultRef01ResdataUp0 := core.ToMapAny(entityData(vaultRef01ResdataUp0Result))
-		if vaultRef01ResdataUp0 == nil {
-			t.Fatal("expected update result to be a map")
+		vaultRef01ResdataPt0 := core.ToMapAny(entityData(vaultRef01ResdataPt0Result))
+		if vaultRef01ResdataPt0 == nil {
+			t.Fatal("expected patch result to be a map")
 		}
-		if vaultRef01ResdataUp0["id"] != vaultRef01DataUp0Up["id"] {
-			t.Fatal("expected update result id to match")
+		if !setup.live && !liveSameId(vaultRef01ResdataPt0["id"], vaultRef01DataPt0Up["id"]) {
+			t.Fatal("expected patch result id to match")
 		}
-		if vaultRef01ResdataUp0[vaultRef01MarkdefUp0Name] != vaultRef01MarkdefUp0Value {
-			t.Fatalf("expected %s to be updated, got %v", vaultRef01MarkdefUp0Name, vaultRef01ResdataUp0[vaultRef01MarkdefUp0Name])
+		if vaultRef01ResdataPt0[vaultRef01MarkdefPt0Name] != vaultRef01MarkdefPt0Value {
+			t.Fatalf("expected %s to be updated, got %v", vaultRef01MarkdefPt0Name, vaultRef01ResdataPt0[vaultRef01MarkdefPt0Name])
 		}
 
+		if setup.live {
+			livePace()
+		}
 		// LOAD
 		vaultRef01MatchDt0 := map[string]any{
 			"id": vaultRef01Data["id"],
@@ -265,7 +338,7 @@ func TestVaultEntity(t *testing.T) {
 		if vaultRef01DataDt0LoadResult == nil {
 			t.Fatal("expected load result to be a map")
 		}
-		if vaultRef01DataDt0LoadResult["id"] != vaultRef01Data["id"] {
+		if !setup.live && !liveSameId(vaultRef01DataDt0LoadResult["id"], vaultRef01Data["id"]) {
 			t.Fatal("expected load result id to match")
 		}
 
@@ -348,7 +421,7 @@ func vaultBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

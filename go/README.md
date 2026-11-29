@@ -1,12 +1,12 @@
-# Obsidian Golang SDK
+# Obsidian Go SDK
 
 
 
-The Golang SDK for the Obsidian API — an entity-oriented client using standard Go conventions. No generics required; data flows as `map[string]any`.
+The Go SDK for the Obsidian API — an entity-oriented client using standard Go conventions. No generics required; data flows as `map[string]any`.
 
 It exposes the API as capitalised, semantic **Entities** — e.g. `client.Active(nil)` — each with the same small set of operations (`List`, `Load`, `Create`, `Update`, `Patch`, `Remove`) instead of raw URL paths and query strings. You call meaning, not endpoints, which keeps the cognitive load low.
 
-> Also generated from this model: `c`, `go-cli`, `go-mcp`, `lua`, `php`, `py`, `rb`, `ts` — see
+> Other languages, the CLI, and MCP server live alongside this one — see
 > the [top-level README](../README.md).
 
 
@@ -27,16 +27,36 @@ go mod edit -replace github.com/voxgig-sdk/obsidian-sdk/go=../obsidian-sdk/go
 ```
 
 
+### On Windows
+
+The Makefile's `publish` recipe runs Unix shell commands: on Windows, run
+it from Git Bash or WSL. Its other recipes call the toolchain
+directly and run from any shell, and each one names the command it runs.
+
+## Set up with a coding agent
+
+To add this SDK to a project with a coding agent, paste this prompt into
+the agent in that project:
+
+```text
+Add the Local REST API for Obsidian SDK for Go to this project.
+Install it with `go get github.com/voxgig-sdk/obsidian-sdk/go@latest`. Its test client is `sdk.Test()`.
+Write one test that builds the test client, which answers from an
+in-memory mock with no network or credentials, calls one entity
+operation and checks the result. Entity operations return the entity,
+not plain data. Run the test until it passes.
+Then show me how to build the live client with my API key.
+```
+
+
 ## Tutorial: your first API call
 
-This tutorial walks through creating a client, listing entities, and
-loading a specific record.
+This tutorial walks through creating a client and loading a specific record.
 
 ### Quickstart
 
 A complete program: create a client, then call the entity operations.
-Each operation returns `(value, error)` — the value is the entity, and for
-`List` a `[]any` of entities, one per record (there is no `{ok, data}`
+Each operation returns `(value, error)` — the value is the entity (there is no `{ok, data}`
 wrapper), so check `err` and read a record through the entity's
 `Data()`.
 
@@ -50,13 +70,12 @@ import (
 )
 
 func main() {
-    client := sdk.NewObsidianSDK(map[string]any{
+    client, err := sdk.NewObsidianSDK(map[string]any{
         "apikey": os.Getenv("OBSIDIAN_APIKEY"),
-    "server": map[string]any{
-        "host": "<host>",
-        "port": "<port>",
-    },
     })
+    if err != nil {
+        panic(err)
+    }
 
     // Load a single active — the value is the entity; Data() reads its record.
     active, err := client.Active(nil).Load(nil, nil)
@@ -66,14 +85,14 @@ func main() {
     fmt.Println(active.(sdk.Entity).Data())
 
     // Create a active.
-    created, err := client.Active(nil).Create(map[string]any{"destination": map[string]any{}, "operation": "example_operation", "target": "example_target", "targetType": "example_targetType"}, nil)
+    created, err := client.Active(nil).Create(map[string]any{"operation": "example_operation", "target": "example_target", "targetType": "example_targetType"}, nil)
     if err != nil {
         panic(err)
     }
     fmt.Println(created.(sdk.Entity).Data())
 
     // Update a active.
-    updated, err := client.Active(nil).Update(map[string]any{"content": "example_content", "createTargetIfMissing": true}, nil)
+    updated, err := client.Active(nil).Update(map[string]any{}, nil)
     if err != nil {
         panic(err)
     }
@@ -111,8 +130,7 @@ names and stores, never values):
 ```json
 { "station": 1,
   "profiles": { "default": {
-    "sdk": { "obsidian": {
-      "package": "github.com/voxgig-sdk/obsidian-sdk/go" } } } } }
+    "sdk": { "obsidian": { } } } } }
 ```
 
 Then get the client where you need it:
@@ -122,13 +140,10 @@ Then get the client where you need it:
 2. `client = station.sdk('obsidian')` — built on first ask and cached,
    so the same name returns the same client.
 
-Loading this package is the whole bootstrap: it registers its own
-factory (constructor plus embedded config) with the station library at
-module init, so `station.sdk()` needs no SDK import in application
-code. That is what the `package` key above is for — it names the module
-for station to load, since nothing else in this example would execute
-it. An application that imports this SDK for its types anyway can drop
-the key: that import is itself the bootstrap.
+Loading this package does not register it with the station
+library, so register the factory once at startup —
+`Station.provide('obsidian', ...)`, one line — and every other line of
+configuration stays in `station.json`.
 
 A second instance of the same API is one more key — `"obsidian$test"`
 beside `"obsidian"` — and `station.sdk('obsidian$test')` returns it.
@@ -172,21 +187,21 @@ Every entity operation returns `(value, error)`. Check `err` before
 using the value — there is no exception to catch:
 
 ```go
-entity1, err := client.Entity1(nil).Load(nil, nil)
+searchList, err := client.Search(nil).List(nil, nil)
 if err != nil {
     // handle err
     return
 }
-_ = entity1
+_ = searchList
 ```
 
 `Direct` follows the same `(value, error)` convention:
 
 ```go
 result, err := client.Direct(map[string]any{
-    "path":   "/api/resource/{id}",
-    "method": "GET",
-    "params": map[string]any{"id": "example_id"},
+    "path":   "/commands/{commandId}/",
+    "method": "POST",
+    "params": map[string]any{"commandId": "example_id"},
 })
 if err != nil {
     // handle err
@@ -203,9 +218,9 @@ For endpoints not covered by entity methods:
 
 ```go
 result, err := client.Direct(map[string]any{
-    "path":   "/api/resource/{id}",
-    "method": "GET",
-    "params": map[string]any{"id": "example"},
+    "path":   "/commands/{commandId}/",
+    "method": "POST",
+    "params": map[string]any{"commandId": "example"},
 })
 if err != nil {
     panic(err)
@@ -221,9 +236,9 @@ if result["ok"] == true {
 
 ```go
 fetchdef, err := client.Prepare(map[string]any{
-    "path":   "/api/resource/{id}",
-    "method": "DELETE",
-    "params": map[string]any{"id": "example"},
+    "path":   "/commands/{commandId}/",
+    "method": "POST",
+    "params": map[string]any{"commandId": "example"},
 })
 if err != nil {
     panic(err)
@@ -241,13 +256,16 @@ Create a mock client for unit testing — no server required:
 ```go
 client := sdk.Test()
 
-entity1, err := client.Entity1(nil).Load(
+searchList, err := client.Search(nil).List(
     nil, nil,
 )
 if err != nil {
     panic(err)
 }
-fmt.Println(entity1.(sdk.Entity).Data()) // the entity's mock record
+// A []any of entities, one per mock record.
+for _, item := range searchList.([]any) {
+    fmt.Println(item.(sdk.Entity).Data())
+}
 ```
 
 ### Use a custom fetch function
@@ -266,12 +284,15 @@ mockFetch := func(url string, init map[string]any) (map[string]any, error) {
     }, nil
 }
 
-client := sdk.NewObsidianSDK(map[string]any{
+client, err := sdk.NewObsidianSDK(map[string]any{
     "base": "http://localhost:8080",
     "system": map[string]any{
         "fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),
     },
 })
+if err != nil {
+    panic(err)
+}
 ```
 
 ### Run live tests
@@ -282,6 +303,11 @@ Create a `.env.local` file at the project root:
 OBSIDIAN_TEST_LIVE=TRUE
 OBSIDIAN_APIKEY=<your-key>
 ```
+
+`OBSIDIAN_SERVER_HOST`, `OBSIDIAN_SERVER_PORT`, when set, replace their server variables' defaults.
+Each entity's tests also read `OBSIDIAN_TEST_<ENTITY>_ENTID`, with the
+entity's name in capitals: a JSON object of the ids of existing records, for
+the tests that do not create their own.
 
 Then run:
 
@@ -295,20 +321,23 @@ cd go && go test ./test/...
 ### NewObsidianSDK
 
 ```go
-func NewObsidianSDK(options map[string]any) *ObsidianSDK
+func NewObsidianSDK(options map[string]any) (*ObsidianSDK, error)
 ```
 
 Creates a new SDK client.
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `"server"` | `map[string]any` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `"apikey"` | `string` | API key for authentication. |
 | `"base"` | `string` | Base URL of the API server. |
 | `"prefix"` | `string` | URL path prefix prepended to all requests. |
 | `"suffix"` | `string` | URL path suffix appended to all requests. |
+| `"headers"` | `map[string]any` | Headers sent with every request. |
 | `"feature"` | `map[string]any` | Feature activation flags. |
-| `"extend"` | `[]any` | Additional Feature instances to load. |
-| `"system"` | `map[string]any` | System overrides (e.g. custom `"fetch"` function). |
+| `"extend"` | `[]any` | Additional feature instances to load. |
+| `"system"` | `map[string]any` | System overrides, such as a custom fetch function. |
+| `"tls"` | `map[string]any` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 ### TestSDK
 
@@ -326,19 +355,20 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 | `GetUtility` | `() *Utility` | Copy of the SDK utility object. |
 | `Prepare` | `(fetchargs map[string]any) (map[string]any, error)` | Build an HTTP request definition without sending. |
 | `Direct` | `(fetchargs map[string]any) (map[string]any, error)` | Build and send an HTTP request. |
-| `Active` | `(data map[string]any) ObsidianEntity` | Create an Active entity instance. |
-| `Command` | `(data map[string]any) ObsidianEntity` | Create a Command entity instance. |
-| `Entity1` | `(data map[string]any) ObsidianEntity` | Create an Entity1 entity instance. |
-| `Mcp` | `(data map[string]any) ObsidianEntity` | Create a Mcp entity instance. |
-| `Open` | `(data map[string]any) ObsidianEntity` | Create an Open entity instance. |
-| `Search` | `(data map[string]any) ObsidianEntity` | Create a Search entity instance. |
-| `System` | `(data map[string]any) ObsidianEntity` | Create a System entity instance. |
-| `Tag` | `(data map[string]any) ObsidianEntity` | Create a Tag entity instance. |
-| `Vault` | `(data map[string]any) ObsidianEntity` | Create a Vault entity instance. |
+| `Active` | `(data map[string]any) ObsidianEntityBase` | Create an Active entity instance. |
+| `Command` | `(data map[string]any) ObsidianEntityBase` | Create a Command entity instance. |
+| `Mcp` | `(data map[string]any) ObsidianEntityBase` | Create a Mcp entity instance. |
+| `ObsidianLocalRest` | `(data map[string]any) ObsidianEntityBase` | Create an ObsidianLocalRest entity instance. |
+| `Open` | `(data map[string]any) ObsidianEntityBase` | Create an Open entity instance. |
+| `Openapi` | `(data map[string]any) ObsidianEntityBase` | Create an Openapi entity instance. |
+| `Search` | `(data map[string]any) ObsidianEntityBase` | Create a Search entity instance. |
+| `System` | `(data map[string]any) ObsidianEntityBase` | Create a System entity instance. |
+| `Tag` | `(data map[string]any) ObsidianEntityBase` | Create a Tag entity instance. |
+| `Vault` | `(data map[string]any) ObsidianEntityBase` | Create a Vault entity instance. |
 
-### Entity interface (ObsidianEntity)
+### Entity interface (ObsidianEntityBase)
 
-All entities implement the `ObsidianEntity` interface.
+All entities implement the `ObsidianEntityBase` interface.
 
 | Method | Signature | Description |
 | --- | --- | --- |
@@ -389,10 +419,10 @@ Only `Direct()` returns a response envelope — a `map[string]any` with
 | `"scope"` | Which part of the target the operation acts on (default `content`). |
 | `"target"` | The node to edit. |
 | `"targetType"` | The kind of node to edit. |
-| `"value"` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `"value"` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `"within"` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, Load, Patch, Remove, Update.
+Operations: Load, Create, Update, Patch, Remove.
 
 API path: `/active/`
 
@@ -403,22 +433,9 @@ API path: `/active/`
 | `"id"` |  |
 | `"name"` |  |
 
-Operations: Create, List.
+Operations: List, Create.
 
-API path: `/commands/{commandId}/`
-
-#### Entity1
-
-| Field | Description |
-| --- | --- |
-| `"authenticated"` | Is your current request authenticated? |
-| `"ok"` | 'OK' |
-| `"service"` | 'Obsidian Local REST API' |
-| `"versions"` |  |
-
-Operations: Load.
-
-API path: `/`
+API path: `/commands/`
 
 #### Mcp
 
@@ -429,9 +446,16 @@ API path: `/`
 | `"method"` | MCP method to invoke. |
 | `"params"` | Method-specific parameters. |
 
-Operations: Create, Load.
+Operations: Load, Create.
 
 API path: `/mcp/`
+
+#### ObsidianLocalRest
+
+
+Operations: Load.
+
+API path: `/obsidian-local-rest-api.crt`
 
 #### Open
 
@@ -443,23 +467,36 @@ Operations: Create.
 
 API path: `/open/{filename}`
 
+#### Openapi
+
+
+Operations: Load.
+
+API path: `/openapi.yaml`
+
 #### Search
 
 | Field | Description |
 | --- | --- |
+| `"filename"` | Path to the matching file |
+| `"result"` |  |
 
-Operations: Create.
+Operations: List.
 
-API path: `/search/simple/`
+API path: `/search/`
 
 #### System
 
 | Field | Description |
 | --- | --- |
+| `"authenticated"` | Is your current request authenticated? |
+| `"ok"` | 'OK' |
+| `"service"` | 'Obsidian Local REST API' |
+| `"versions"` |  |
 
 Operations: Load.
 
-API path: `/obsidian-local-rest-api.crt`
+API path: `/`
 
 #### Tag
 
@@ -487,12 +524,12 @@ API path: `/tags/`
 | `"scope"` | Which part of the target the operation acts on (default `content`). |
 | `"target"` | The node to edit. |
 | `"targetType"` | The kind of node to edit. |
-| `"value"` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `"value"` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `"within"` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, List, Load, Patch, Remove, Update.
+Operations: List, Load, Create, Update, Patch, Remove.
 
-API path: `/vault/{filename}`
+API path: `/vault/`
 
 
 
@@ -526,7 +563,7 @@ Create an instance: `active := client.Active(nil)`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -543,7 +580,6 @@ fmt.Println(active.(sdk.Entity).Data()) // the loaded entity's record
 
 ```go
 result, err := client.Active(nil).Create(map[string]any{
-    "destination": map[string]any{},
     "operation": "example_operation",
     "target": "example_target",
     "targetType": "example_targetType",
@@ -576,12 +612,12 @@ Create an instance: `command := client.Command(nil)`
 #### Example: List
 
 ```go
-commands, err := client.Command(nil).List(nil, nil)
+commandList, err := client.Command(nil).List(nil, nil)
 if err != nil {
     panic(err)
 }
 // A []any of entities, one per record.
-for _, item := range commands.([]any) {
+for _, item := range commandList.([]any) {
     fmt.Println(item.(sdk.Entity).Data())
 }
 ```
@@ -596,36 +632,6 @@ if err != nil {
     panic(err)
 }
 fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
-```
-
-
-### Entity1
-
-Create an instance: `entity1 := client.Entity1(nil)`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `Load(match, ctrl)` | Load a single entity by match criteria. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `authenticated` | `bool` | Is your current request authenticated? |
-| `ok` | `string` | 'OK' |
-| `service` | `string` | 'Obsidian Local REST API' |
-| `versions` | `map[string]any` |  |
-
-#### Example: Load
-
-```go
-entity1, err := client.Entity1(nil).Load(nil, nil)
-if err != nil {
-    panic(err)
-}
-fmt.Println(entity1.(sdk.Entity).Data()) // the loaded entity's record
 ```
 
 
@@ -673,6 +679,27 @@ fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
 ```
 
 
+### ObsidianLocalRest
+
+Create an instance: `obsidianLocalRest := client.ObsidianLocalRest(nil)`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `Load(match, ctrl)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```go
+obsidianLocalRest, err := client.ObsidianLocalRest(nil).Load(nil, nil)
+if err != nil {
+    panic(err)
+}
+fmt.Println(obsidianLocalRest.(sdk.Entity).Data()) // the loaded entity's record
+```
+
+
 ### Open
 
 Create an instance: `open := client.Open(nil)`
@@ -702,6 +729,27 @@ fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
 ```
 
 
+### Openapi
+
+Create an instance: `openapi := client.Openapi(nil)`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `Load(match, ctrl)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```go
+openapi, err := client.Openapi(nil).Load(nil, nil)
+if err != nil {
+    panic(err)
+}
+fmt.Println(openapi.(sdk.Entity).Data()) // the loaded entity's record
+```
+
+
 ### Search
 
 Create an instance: `search := client.Search(nil)`
@@ -710,17 +758,26 @@ Create an instance: `search := client.Search(nil)`
 
 | Method | Description |
 | --- | --- |
-| `Create(data, ctrl)` | Create a new entity with the given data. |
+| `List(match, ctrl)` | List entities matching the criteria. |
 
-#### Example: Create
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filename` | `string` | Path to the matching file |
+| `result` | `any` |  |
+
+#### Example: List
 
 ```go
-result, err := client.Search(nil).Create(map[string]any{
-}, nil)
+searchList, err := client.Search(nil).List(nil, nil)
 if err != nil {
     panic(err)
 }
-fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
+// A []any of entities, one per record.
+for _, item := range searchList.([]any) {
+    fmt.Println(item.(sdk.Entity).Data())
+}
 ```
 
 
@@ -733,6 +790,15 @@ Create an instance: `system := client.System(nil)`
 | Method | Description |
 | --- | --- |
 | `Load(match, ctrl)` | Load a single entity by match criteria. |
+
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `authenticated` | `bool` | Is your current request authenticated? |
+| `ok` | `string` | 'OK' |
+| `service` | `string` | 'Obsidian Local REST API' |
+| `versions` | `map[string]any` |  |
 
 #### Example: Load
 
@@ -765,12 +831,12 @@ Create an instance: `tag := client.Tag(nil)`
 #### Example: List
 
 ```go
-tags, err := client.Tag(nil).List(nil, nil)
+tagList, err := client.Tag(nil).List(nil, nil)
 if err != nil {
     panic(err)
 }
 // A []any of entities, one per record.
-for _, item := range tags.([]any) {
+for _, item := range tagList.([]any) {
     fmt.Println(item.(sdk.Entity).Data())
 }
 ```
@@ -806,7 +872,7 @@ Create an instance: `vault := client.Vault(nil)`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -822,12 +888,12 @@ fmt.Println(vault.(sdk.Entity).Data()) // the loaded entity's record
 #### Example: List
 
 ```go
-vaults, err := client.Vault(nil).List(nil, nil)
+vaultList, err := client.Vault(nil).List(nil, nil)
 if err != nil {
     panic(err)
 }
 // A []any of entities, one per record.
-for _, item := range vaults.([]any) {
+for _, item := range vaultList.([]any) {
     fmt.Println(item.(sdk.Entity).Data())
 }
 ```
@@ -837,7 +903,6 @@ for _, item := range vaults.([]any) {
 ```go
 result, err := client.Vault(nil).Create(map[string]any{
     "id": "example_id",
-    "destination": map[string]any{},
     "operation": "example_operation",
     "target": "example_target",
     "targetType": "example_targetType",
@@ -850,12 +915,11 @@ fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
 
 ## Features
 
-This SDK ships 9 optional features. Each is **inactive until you
-switch it on**, so an SDK you have not configured behaves exactly as if none of
-them existed — no retries, no cache, no logging, no measurable overhead.
+This SDK ships 9 optional features.
+Each is **inactive until you switch it on**, so an SDK you have not
+configured behaves exactly as if none of them existed, with no measurable overhead.
 
-Activate a feature by name in the client options, alongside the options shown
-above:
+Activate a feature by name in the `feature` client option:
 
 | Feature | What it does |
 |---|---|
@@ -884,6 +948,11 @@ Debug capture.
 | `max` | `100` |
 | `redact` | `['authorization', 'cookie', 'set-cookie', 'api-key', 'apikey', 'x-api-key', 'idempotency-key']` |
 
+| Option | Type |
+|---|---|
+| `now` | function |
+| `onEntry` | function |
+
 Set `feature.debug.active` to enable it, then override any of the options above.
 
 ### idempotency
@@ -897,6 +966,10 @@ Idempotency.
 | `methods` | `['POST', 'PUT', 'PATCH', 'DELETE']` |
 | `ops` | `['create', 'update', 'remove']` |
 
+| Option | Type |
+|---|---|
+| `keygen` | function |
+
 Set `feature.idempotency.active` to enable it, then override any of the options above.
 
 ### metrics
@@ -906,6 +979,11 @@ Metrics.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `now` | function |
+| `sink` | function |
 
 Set `feature.metrics.active` to enable it, then override any of the options above.
 
@@ -920,8 +998,14 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
+
+| Option | Type |
+|---|---|
+| `limit` | number |
+| `ops` | list |
 
 Set `feature.paging.active` to enable it, then override any of the options above.
 
@@ -932,8 +1016,13 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
+
+| Option | Type |
+|---|---|
+| `burst` | number |
+| `now` | function |
+| `sleep` | function |
 
 Set `feature.ratelimit.active` to enable it, then override any of the options above.
 
@@ -953,6 +1042,11 @@ Retry.
 | `minDelay` | `50` |
 | `retries` | `2` |
 | `statuses` | `[408, 425, 429, 500, 502, 503, 504]` |
+
+| Option | Type |
+|---|---|
+| `jitter` | boolean |
+| `sleep` | function |
 
 Set `feature.retry.active` to enable it, then override any of the options above.
 
@@ -989,6 +1083,11 @@ Test transport.
 |---|---|
 | `active` | `false` |
 
+| Option | Type |
+|---|---|
+| `entity` | map |
+| `net` | map |
+
 Set `feature.test.active` to enable it, then override any of the options above.
 
 ### timeout
@@ -1000,6 +1099,12 @@ Timeout.
 | `active` | `false` |
 | `ms` | `30000` |
 
+| Option | Type |
+|---|---|
+| `clearTimer` | function |
+| `now` | function |
+| `setTimer` | function |
+
 Set `feature.timeout.active` to enable it, then override any of the options above.
 
 `timeout` wraps the transport, so its position among the other
@@ -1009,7 +1114,7 @@ activated earlier.
 
 ## Open types
 
-2 fields are carried as open values rather than typed structures.
+3 fields are carried as open values rather than typed structures.
 This follows from the API definition, not from a gap in this SDK: the
 definition describes them with untagged unions —
 `oneOf`/`anyOf` branches with no `discriminator` — so it never states which
@@ -1019,12 +1124,14 @@ guarantee.
 
 | Entity | Field | Variants | Nesting |
 | --- | --- | --- | --- |
+| `search` | `result` | 5 | 0 levels |
 | `active` | `destination` | 3 | 2 levels |
 | `vault` | `destination` | 3 | 2 levels |
 
 These values round-trip unchanged — read them, modify them, send them back. If
 the API adds a `discriminator` to the definition, regenerating will type them.
-Every other field is typed normally.
+A field with two variants is an open value here too; every other field is
+typed normally.
 
 ## Advanced
 
@@ -1041,16 +1148,12 @@ feature hook before executing:
 PrePoint → PreSpec → PreRequest → PreResponse → PreResult → PreDone
 ```
 
-- **PrePoint**: Resolves which API endpoint to call based on the
-  operation name and entity configuration.
-- **PreSpec**: Builds the HTTP spec — URL, method, headers, body —
-  from the resolved point and the caller's parameters.
-- **PreRequest**: Sends the HTTP request. Features can intercept here
-  to replace the transport (as TestFeature does with mocks).
+- **PrePoint**: Resolves which API endpoint to call based on the operation name and entity configuration.
+- **PreSpec**: Builds the HTTP spec — URL, method, headers, body — from the resolved point and the caller's parameters.
+- **PreRequest**: Sends the HTTP request. Features can intercept here to replace the transport.
 - **PreResponse**: Parses the raw HTTP response.
 - **PreResult**: Extracts the business data from the parsed response.
-- **PreDone**: Final stage before returning to the caller. Entity
-  state (match, data) is updated here.
+- **PreDone**: Final stage before returning to the caller. Entity state (match, data) is updated here.
 
 If any stage errors, the pipeline short-circuits and the error surfaces
 to the caller — see [Error handling](#error-handling) for how that looks
@@ -1081,7 +1184,9 @@ were added, so later features can override earlier ones.
 
 The Go SDK uses `map[string]any` throughout rather than typed structs.
 This mirrors the dynamic nature of the API and keeps the SDK
-flexible — no code generation is needed when the API schema changes.
+flexible: code that works with the maps needs no regeneration when the
+API schema changes. The typed models in `entity/types.go` follow the
+schema only when the SDK is regenerated.
 
 An operation returns the entity, and its `Data()` returns the record. Use
 `core.ToMapAny()` to safely cast that record, or data nested in it, to
@@ -1094,7 +1199,7 @@ github.com/voxgig-sdk/obsidian-sdk/go/
 ├── obsidian.go        # Root package — type aliases and constructors
 ├── core/               # SDK core — client, types, pipeline
 ├── entity/             # Entity implementations
-├── feature/            # Built-in features (Base, Test, Log)
+├── feature/            # Feature implementations
 ├── utility/            # Utility functions and struct library
 └── test/               # Test suites
 ```
@@ -1105,15 +1210,15 @@ like `core.ToMapAny`.
 
 ### Entity state
 
-Entity instances are stateful. After a successful `Load`, the entity
+Entity instances are stateful. After a successful `List`, the entity
 stores the returned data and match criteria internally.
 
 ```go
-entity1 := client.Entity1(nil)
-entity1.Load(nil, nil)
+search := client.Search(nil)
+search.List(nil, nil)
 
-// entity1.Data() now returns the entity1 data from the last load
-// entity1.Match() returns the last match criteria
+// search.Data() now returns the search data from the last list
+// search.Match() returns the last match criteria
 ```
 
 Call `Make()` to create a fresh instance with the same configuration
@@ -1122,7 +1227,8 @@ but no stored state.
 ### Direct vs entity access
 
 The entity interface handles URL construction, parameter placement,
-and response parsing automatically. Use it for standard CRUD operations.
+and response parsing automatically. Use it for the operations each
+entity declares.
 
 `Direct()` gives full control over the HTTP request. Use it for
 non-standard endpoints, bulk operations, or any path not modelled as

@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('McpDirect', async () => {
@@ -50,7 +50,7 @@ describe('McpDirect', async () => {
 
 
     const result: any = await client.direct({
-      path: 'mcp',
+      path: 'mcp/',
       method: 'GET',
       params,
       query,

@@ -1,10 +1,11 @@
-// Obsidian Ts SDK
+// Obsidian TypeScript SDK
 
 import { ActiveEntity } from './entity/ActiveEntity'
 import { CommandEntity } from './entity/CommandEntity'
-import { Entity1Entity } from './entity/Entity1Entity'
 import { McpEntity } from './entity/McpEntity'
+import { ObsidianLocalRestEntity } from './entity/ObsidianLocalRestEntity'
 import { OpenEntity } from './entity/OpenEntity'
+import { OpenapiEntity } from './entity/OpenapiEntity'
 import { SearchEntity } from './entity/SearchEntity'
 import { SystemEntity } from './entity/SystemEntity'
 import { TagEntity } from './entity/TagEntity'
@@ -81,29 +82,36 @@ class ObsidianSDK {
 
     // Add features in the resolved order (makeOptions puts an explicit
     // array order first, else defaults to test-first). Ordering matters:
-    // the `test` feature installs the base mock transport and the transport
-    // features (retry/cache/netsim/proxy/ratelimit) wrap whatever is current,
+    // the `test` feature installs the base mock transport and the features
+    // whose model declares `transport: 'wrap'` wrap whatever is current,
     // so `test` must be added before them to sit at the base of the chain.
     const extend = this._options.extend || []
 
     const featureorder = getpath(this._options, '__derived__.featureorder') || []
+    const placed = new Set()
     for (const fname of featureorder) {
       const fopts = this._options.feature[fname] || {}
       if (fopts.active) {
         // An active name with no generated class is legal when an
         // extend-supplied instance carries that name (station's adopt
-        // path): the instance is added below, positioned by its own
-        // __after__ entry, so skip it here rather than fail construction.
-        if (!this._rootctx.config.hasFeature(fname) &&
-          extend.some((f: any) => fname === f.name)) {
+        // path): the instance takes the slot the order gives its name.
+        const carried = this._rootctx.config.hasFeature(fname) ? undefined :
+          extend.find((f: any) => fname === f.name)
+        if (null != carried) {
+          placed.add(carried)
+          featureAdd(this._rootctx, carried)
           continue
         }
         featureAdd(this._rootctx, this._rootctx.config.makeFeature(fname))
       }
     }
 
+    // An extend feature is active by its option, else by its own flag.
     for (let f of extend) {
-      featureAdd(this._rootctx, f)
+      const fa = this._options.feature[f.name]?.active
+      if (!placed.has(f) && (true === fa || (null == fa && true === f.active))) {
+        featureAdd(this._rootctx, f)
+      }
     }
 
     for (let f of this._features) {
@@ -174,6 +182,13 @@ class ObsidianSDK {
       for (let key in uheaders) {
         spec.headers[key] = uheaders[key]
       }
+    }
+
+    // A raw request has no point to declare its response type, so it asks
+    // for the JSON it reads: an API that negotiates on Accept otherwise
+    // answers in its own default format. A caller's own accept wins.
+    if (!Object.keys(spec.headers).some((key) => 'accept' === key.toLowerCase())) {
+      spec.headers.accept = 'application/json'
     }
 
     
@@ -345,15 +360,6 @@ class ObsidianSDK {
   }
 
 
-  // Entity access: `client.Entity1().list()` / `client.Entity1().load({ id })`.
-  // The argument is the entity OPTIONS object (passed to the entity
-  // constructor as entopts), not initial entity data.
-  Entity1(entopts?: Record<string, any>) {
-    const self = this
-    return new Entity1Entity(self, entopts)
-  }
-
-
   // Entity access: `client.Mcp().list()` / `client.Mcp().load({ id })`.
   // The argument is the entity OPTIONS object (passed to the entity
   // constructor as entopts), not initial entity data.
@@ -363,12 +369,30 @@ class ObsidianSDK {
   }
 
 
+  // Entity access: `client.ObsidianLocalRest().list()` / `client.ObsidianLocalRest().load({ id })`.
+  // The argument is the entity OPTIONS object (passed to the entity
+  // constructor as entopts), not initial entity data.
+  ObsidianLocalRest(entopts?: Record<string, any>) {
+    const self = this
+    return new ObsidianLocalRestEntity(self, entopts)
+  }
+
+
   // Entity access: `client.Open().list()` / `client.Open().load({ id })`.
   // The argument is the entity OPTIONS object (passed to the entity
   // constructor as entopts), not initial entity data.
   Open(entopts?: Record<string, any>) {
     const self = this
     return new OpenEntity(self, entopts)
+  }
+
+
+  // Entity access: `client.Openapi().list()` / `client.Openapi().load({ id })`.
+  // The argument is the entity OPTIONS object (passed to the entity
+  // constructor as entopts), not initial entity data.
+  Openapi(entopts?: Record<string, any>) {
+    const self = this
+    return new OpenapiEntity(self, entopts)
   }
 
 

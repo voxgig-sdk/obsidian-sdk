@@ -30,6 +30,22 @@ func prepareAuthUtil(ctx *core.Context) (*core.Spec, error) {
 	headers := spec.Headers
 	options := ctx.Client.OptionsMap()
 
+	// A call passing the credential header as an argument its operation
+	// declares sends that value, under the declared or the run-time name.
+	declared := authName(options)
+	own := false
+	for _, arg := range callArgs(ctx, "header") {
+		wire := strings.ToLower(arg.wire)
+		if arg.val != nil && (wire == credName || wire == declared) {
+			// A redirect to another origin drops what the registry knows.
+			ctx.Utility.CleanAdd(ctx, vs.Stringify(arg.val))
+			own = true
+		}
+	}
+	if own {
+		return spec, nil
+	}
+
 	// Public APIs that need no auth omit the options.auth block entirely.
 	if options["auth"] == nil {
 		delete(headers, credName)

@@ -52,6 +52,15 @@ class OpenEntityTest extends TestCase
                 return;
             }
         }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"open.create.0","state":"excluded","attempted":false,"reason":"GET-only live run: needs POST /open/{filename}"}' . "\n");
+            $this->markTestSkipped('Live coverage incomplete: open.create.0 excluded (GET-only live run: needs POST /open/{filename})');
+        }
+
+        if (!empty($setup["live"])) {
+            $this->markTestSkipped('Live coverage incomplete: the flow has no step to run');
+        }
+
         $client = $setup["client"];
 
         // Bootstrap entity data from existing test data.

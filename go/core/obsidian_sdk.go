@@ -16,7 +16,7 @@ type ObsidianSDK struct {
 	rootctx  *Context
 }
 
-func NewObsidianSDK(options map[string]any) *ObsidianSDK {
+func NewObsidianSDK(options map[string]any) (*ObsidianSDK, error) {
 	sdk := &ObsidianSDK{
 		Mode:     "live",
 		Features: []Feature{},
@@ -34,7 +34,11 @@ func NewObsidianSDK(options map[string]any) *ObsidianSDK {
 		"shared":  map[string]any{},
 	}, nil)
 
-	sdk.options = sdk.utility.MakeOptions(sdk.rootctx)
+	opts, err := sdk.utility.MakeOptions(sdk.rootctx)
+	if err != nil {
+		return nil, err
+	}
+	sdk.options = opts
 
 	if vs.GetPath(sdk.options, []any{"feature", "test", "active"}) == true {
 		sdk.Mode = "test"
@@ -44,34 +48,62 @@ func NewObsidianSDK(options map[string]any) *ObsidianSDK {
 
 	// Add features in the resolved order (MakeOptions puts an explicit array
 	// order first, else defaults to test-first). Ordering matters: the `test`
-	// feature installs the base mock transport and the transport features
-	// (retry/cache/netsim/proxy/ratelimit) wrap whatever is current, so `test`
+	// feature installs the base mock transport and the features whose model
+	// declares `transport: 'wrap'` wrap whatever is current, so `test`
 	// must be added before them to sit at the base of the chain.
 	featureOpts := ToMapAny(vs.GetProp(sdk.options, "feature"))
+	active := func(fname string) bool {
+		ab, _ := ToMapAny(featureOpts[fname])["active"].(bool)
+		return ab
+	}
+	// An extend feature is active by its option, else by its own flag.
+	extActive := func(feat Feature) bool {
+		if ab, ok := ToMapAny(featureOpts[feat.GetName()])["active"].(bool); ok {
+			return ab
+		}
+		return feat.GetActive()
+	}
+
+	var extList []any
+	if el, ok := vs.GetProp(sdk.options, "extend").([]any); ok {
+		extList = el
+	}
+	carried := func(fname string) Feature {
+		for _, f := range extList {
+			if feat, ok := f.(Feature); ok && feat.GetName() == fname {
+				return feat
+			}
+		}
+		return nil
+	}
+
+	placed := map[Feature]bool{}
 	if featureOpts != nil {
 		if fo, ok := vs.GetPath(sdk.options, []any{"__derived__", "featureorder"}).([]any); ok {
 			for _, n := range fo {
 				fname, _ := n.(string)
-				fopts := ToMapAny(featureOpts[fname])
-				if fopts != nil {
-					if active, ok := fopts["active"]; ok {
-						if ab, ok := active.(bool); ok && ab {
-							sdk.utility.FeatureAdd(sdk.rootctx, makeFeature(fname))
-						}
+				if !active(fname) {
+					continue
+				}
+				gen := makeFeature(fname)
+				// An active name with no generated class is legal when an
+				// extend-supplied instance carries that name (station's adopt
+				// path): the instance takes the slot the order gives its name.
+				if gen == nil || gen.GetName() != fname {
+					if feat := carried(fname); feat != nil {
+						placed[feat] = true
+						sdk.utility.FeatureAdd(sdk.rootctx, feat)
+						continue
 					}
 				}
+				sdk.utility.FeatureAdd(sdk.rootctx, gen)
 			}
 		}
 	}
 
-	// Add extension features.
-	if extend := vs.GetProp(sdk.options, "extend"); extend != nil {
-		if extList, ok := extend.([]any); ok {
-			for _, f := range extList {
-				if feat, ok := f.(Feature); ok {
-					sdk.utility.FeatureAdd(sdk.rootctx, feat)
-				}
-			}
+	for _, f := range extList {
+		if feat, ok := f.(Feature); ok && !placed[feat] && extActive(feat) {
+			sdk.utility.FeatureAdd(sdk.rootctx, feat)
 		}
 	}
 
@@ -82,7 +114,7 @@ func NewObsidianSDK(options map[string]any) *ObsidianSDK {
 
 	sdk.utility.FeatureHook(sdk.rootctx, "PostConstruct")
 
-	return sdk
+	return sdk, nil
 }
 
 // The client holds the credential in its options, so a print or a JSON dump
@@ -190,6 +222,20 @@ func (sdk *ObsidianSDK) Prepare(fetchargs map[string]any) (map[string]any, error
 				ctx.Spec.Headers[k] = v
 			}
 		}
+	}
+
+	// A raw request has no point to declare its response type, so it asks
+	// for the JSON it reads: an API that negotiates on Accept otherwise
+	// answers in its own default format. A caller's own accept wins.
+	hasAccept := false
+	for k := range ctx.Spec.Headers {
+		if strings.ToLower(k) == "accept" {
+			hasAccept = true
+			break
+		}
+	}
+	if !hasAccept {
+		ctx.Spec.Headers["accept"] = "application/json"
 	}
 
 	_, err := utility.PrepareAuth(ctx)
@@ -375,7 +421,7 @@ func (sdk *ObsidianSDK) Graphql(
 // Active returns a Active entity bound to this client.
 // Idiomatic usage: client.Active(nil).List(nil, nil) or
 // client.Active(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Active(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Active(data map[string]any) ObsidianEntityBase {
 	return NewActiveEntityFunc(sdk, data)
 }
 
@@ -383,39 +429,47 @@ func (sdk *ObsidianSDK) Active(data map[string]any) ObsidianEntity {
 // Command returns a Command entity bound to this client.
 // Idiomatic usage: client.Command(nil).List(nil, nil) or
 // client.Command(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Command(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Command(data map[string]any) ObsidianEntityBase {
 	return NewCommandEntityFunc(sdk, data)
-}
-
-
-// Entity1 returns a Entity1 entity bound to this client.
-// Idiomatic usage: client.Entity1(nil).List(nil, nil) or
-// client.Entity1(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Entity1(data map[string]any) ObsidianEntity {
-	return NewEntity1EntityFunc(sdk, data)
 }
 
 
 // Mcp returns a Mcp entity bound to this client.
 // Idiomatic usage: client.Mcp(nil).List(nil, nil) or
 // client.Mcp(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Mcp(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Mcp(data map[string]any) ObsidianEntityBase {
 	return NewMcpEntityFunc(sdk, data)
+}
+
+
+// ObsidianLocalRest returns a ObsidianLocalRest entity bound to this client.
+// Idiomatic usage: client.ObsidianLocalRest(nil).List(nil, nil) or
+// client.ObsidianLocalRest(nil).Load(map[string]any{"id": ...}, nil).
+func (sdk *ObsidianSDK) ObsidianLocalRest(data map[string]any) ObsidianEntityBase {
+	return NewObsidianLocalRestEntityFunc(sdk, data)
 }
 
 
 // Open returns a Open entity bound to this client.
 // Idiomatic usage: client.Open(nil).List(nil, nil) or
 // client.Open(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Open(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Open(data map[string]any) ObsidianEntityBase {
 	return NewOpenEntityFunc(sdk, data)
+}
+
+
+// Openapi returns a Openapi entity bound to this client.
+// Idiomatic usage: client.Openapi(nil).List(nil, nil) or
+// client.Openapi(nil).Load(map[string]any{"id": ...}, nil).
+func (sdk *ObsidianSDK) Openapi(data map[string]any) ObsidianEntityBase {
+	return NewOpenapiEntityFunc(sdk, data)
 }
 
 
 // Search returns a Search entity bound to this client.
 // Idiomatic usage: client.Search(nil).List(nil, nil) or
 // client.Search(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Search(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Search(data map[string]any) ObsidianEntityBase {
 	return NewSearchEntityFunc(sdk, data)
 }
 
@@ -423,7 +477,7 @@ func (sdk *ObsidianSDK) Search(data map[string]any) ObsidianEntity {
 // System returns a System entity bound to this client.
 // Idiomatic usage: client.System(nil).List(nil, nil) or
 // client.System(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) System(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) System(data map[string]any) ObsidianEntityBase {
 	return NewSystemEntityFunc(sdk, data)
 }
 
@@ -431,7 +485,7 @@ func (sdk *ObsidianSDK) System(data map[string]any) ObsidianEntity {
 // Tag returns a Tag entity bound to this client.
 // Idiomatic usage: client.Tag(nil).List(nil, nil) or
 // client.Tag(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Tag(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Tag(data map[string]any) ObsidianEntityBase {
 	return NewTagEntityFunc(sdk, data)
 }
 
@@ -439,7 +493,7 @@ func (sdk *ObsidianSDK) Tag(data map[string]any) ObsidianEntity {
 // Vault returns a Vault entity bound to this client.
 // Idiomatic usage: client.Vault(nil).List(nil, nil) or
 // client.Vault(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *ObsidianSDK) Vault(data map[string]any) ObsidianEntity {
+func (sdk *ObsidianSDK) Vault(data map[string]any) ObsidianEntityBase {
 	return NewVaultEntityFunc(sdk, data)
 }
 
@@ -459,7 +513,11 @@ func TestSDK(testopts map[string]any, sdkopts map[string]any) *ObsidianSDK {
 
 	vs.SetPath(sdkopts, []any{"feature", "test"}, testopts)
 
-	sdk := NewObsidianSDK(sdkopts)
+	sdk, err := NewObsidianSDK(sdkopts)
+	if err != nil {
+		// Test mode fills every server variable, so only a custom makeOptions refuses.
+		panic(err)
+	}
 	sdk.Mode = "test"
 
 	return sdk

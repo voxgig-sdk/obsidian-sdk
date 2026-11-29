@@ -42,6 +42,7 @@ declare class Config {
             };
             optspec: {
                 now: string;
+                sink: string;
             };
             strict: boolean;
             transport: string;
@@ -53,6 +54,7 @@ declare class Config {
                 cursorParam: string;
                 firstVar: string;
                 limitParam: string;
+                next: string;
                 pageParam: string;
                 startPage: number;
             };
@@ -66,10 +68,10 @@ declare class Config {
         ratelimit: {
             options: {
                 active: boolean;
-                burst: number;
                 rate: number;
             };
             optspec: {
+                burst: string;
                 now: string;
                 sleep: string;
             };
@@ -147,9 +149,10 @@ declare class Config {
         entity: {
             active: {};
             command: {};
-            entity1: {};
             mcp: {};
+            obsidian_local_rest: {};
             open: {};
+            openapi: {};
             search: {};
             system: {};
             tag: {};
@@ -460,47 +463,6 @@ declare class Config {
                 ancestors: never[];
             };
         };
-        entity1: {
-            fields: ({
-                name: string;
-                title: string;
-                type: string;
-                short: string;
-            } | {
-                name: string;
-                title: string;
-                type: string;
-                short?: undefined;
-            })[];
-            name: string;
-            op: {
-                load: {
-                    input: string;
-                    name: string;
-                    points: {
-                        kind: string;
-                        method: string;
-                        orig: string;
-                        segments: never[];
-                        parts: never[];
-                        rename: {};
-                        transform: {
-                            req: string;
-                            res: string;
-                        };
-                        args: {};
-                        select: {};
-                        response: {
-                            kind: string;
-                            media: string;
-                        };
-                    }[];
-                };
-            };
-            relations: {
-                ancestors: never[];
-            };
-        };
         mcp: {
             fields: ({
                 name: string;
@@ -593,6 +555,35 @@ declare class Config {
                 ancestors: never[];
             };
         };
+        obsidian_local_rest: {
+            fields: never[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: {
+                            lit: string;
+                        }[];
+                        parts: string[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
         open: {
             fields: {
                 name: string;
@@ -654,14 +645,55 @@ declare class Config {
                 ancestors: never[];
             };
         };
-        search: {
+        openapi: {
             fields: never[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: {
+                            lit: string;
+                        }[];
+                        parts: string[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
+        search: {
+            fields: ({
+                name: string;
+                title: string;
+                type: string;
+                req: boolean;
+                short: string;
+            } | {
+                name: string;
+                title: string;
+                type: string;
+                req: boolean;
+                short?: undefined;
+            })[];
             name: string;
             op: {
                 create: {
                     input: string;
                     name: string;
-                    points: ({
+                    points: {
                         kind: string;
                         method: string;
                         orig: string;
@@ -699,47 +731,9 @@ declare class Config {
                             kind: string;
                             media: string;
                         };
-                        body?: undefined;
-                    } | {
-                        kind: string;
-                        method: string;
-                        orig: string;
-                        segments: {
-                            lit: string;
-                        }[];
-                        parts: string[];
-                        rename: {};
-                        transform: {
-                            req: string;
-                            res: string;
-                        };
-                        args: {
-                            query?: undefined;
-                        };
-                        select: {
-                            $action?: undefined;
-                            exist?: undefined;
-                        };
-                        body: {
-                            kind: string;
-                            media: string;
-                        };
-                        response: {
-                            kind: string;
-                            media: string;
-                        };
-                    })[];
+                    }[];
                 };
-            };
-            relations: {
-                ancestors: never[];
-            };
-        };
-        system: {
-            fields: never[];
-            name: string;
-            op: {
-                load: {
+                list: {
                     input: string;
                     name: string;
                     points: {
@@ -757,6 +751,55 @@ declare class Config {
                         };
                         args: {};
                         select: {};
+                        body: {
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
+        system: {
+            fields: ({
+                name: string;
+                title: string;
+                type: string;
+                short: string;
+            } | {
+                name: string;
+                title: string;
+                type: string;
+                short?: undefined;
+            })[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: never[];
+                        parts: never[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
                     }[];
                 };
             };
@@ -813,14 +856,14 @@ declare class Config {
                 name: string;
                 title: string;
                 type: string;
-                req: boolean;
-                short: string;
+                short?: undefined;
+                req?: undefined;
             } | {
                 name: string;
                 title: string;
                 type: string;
-                short?: undefined;
-                req?: undefined;
+                req: boolean;
+                short: string;
             })[];
             id: {
                 field: string;
@@ -948,6 +991,7 @@ declare class Config {
                         };
                         select: {
                             exist: string[];
+                            $action?: undefined;
                         };
                         response: {
                             alternatives: {
@@ -990,6 +1034,7 @@ declare class Config {
                             header?: undefined;
                         };
                         select: {
+                            $action: string;
                             exist: string[];
                         };
                         response: {

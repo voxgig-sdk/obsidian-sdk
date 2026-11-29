@@ -45,42 +45,71 @@ class ActiveEntityTest extends TestCase
         $setup = active_basic_setup(null);
         // Per-op sdk-test-control.json skip.
         $_live = !empty($setup["live"]);
-        foreach (["create", "update", "load", "remove"] as $_op) {
+        foreach (["patch", "load"] as $_op) {
             [$_shouldSkip, $_reason] = Runner::is_control_skipped("entityOp", "active." . $_op, $_live ? "live" : "unit");
             if ($_shouldSkip) {
                 $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
                 return;
             }
         }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"active.patch.0","state":"excluded","attempted":false,"reason":"GET-only live run: needs PATCH /active/"}' . "\n");
         $client = $setup["client"];
 
-        // CREATE
-        $active_ref01_ent = $client->Active(null);
-        $active_ref01_data = Helpers::to_map(Vs::getprop(
-            Vs::getpath($setup["data"], "new.active"), "active_ref01"));
+        // Bootstrap entity data from existing test data.
+        $active_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.active")));
+        $active_ref01_data = null;
+        if (count($active_ref01_data_raw) > 0) {
+            $active_ref01_data = Helpers::to_map($active_ref01_data_raw[0][1]);
+        }
 
-        $active_ref01_data_result = $active_ref01_ent->create($active_ref01_data, null);
-        $active_ref01_data = Helpers::to_map(is_object($active_ref01_data_result) && method_exists($active_ref01_data_result, 'data_get') ? $active_ref01_data_result->data_get() : $active_ref01_data_result);
-        $this->assertNotNull($active_ref01_data);
-
-        // UPDATE
-        $active_ref01_data_up0_up = [
-        ];
-
-        $active_ref01_markdef_up0_name = "content";
-        $active_ref01_markdef_up0_value = "Mark01-active_ref01_" . $setup["now"];
-        $active_ref01_data_up0_up[$active_ref01_markdef_up0_name] = $active_ref01_markdef_up0_value;
-
-        $active_ref01_resdata_up0_result = $active_ref01_ent->update($active_ref01_data_up0_up, null);
-        $active_ref01_resdata_up0 = Helpers::to_map(is_object($active_ref01_resdata_up0_result) && method_exists($active_ref01_resdata_up0_result, 'data_get') ? $active_ref01_resdata_up0_result->data_get() : $active_ref01_resdata_up0_result);
-        $this->assertNotNull($active_ref01_resdata_up0);
-        $this->assertEquals($active_ref01_resdata_up0[$active_ref01_markdef_up0_name], $active_ref01_markdef_up0_value);
-
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LOAD
+        $active_ref01_ent = $client->Active(null);
         $active_ref01_match_dt0 = [];
         $active_ref01_data_dt0_loaded = $active_ref01_ent->load($active_ref01_match_dt0, null);
         $this->assertNotNull($active_ref01_data_dt0_loaded);
 
+            return;
+        }
+
+        $client = $setup["client"];
+
+        // Bootstrap entity data from existing test data.
+        $active_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.active")));
+        $active_ref01_data = null;
+        if (count($active_ref01_data_raw) > 0) {
+            $active_ref01_data = Helpers::to_map($active_ref01_data_raw[0][1]);
+        }
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // PATCH
+        $active_ref01_ent = $client->Active(null);
+        $active_ref01_data_pt0_up = [
+        ];
+
+        $active_ref01_markdef_pt0_name = "content";
+        $active_ref01_markdef_pt0_value = "Mark01-active_ref01_" . $setup["now"];
+        $active_ref01_data_pt0_up[$active_ref01_markdef_pt0_name] = $active_ref01_markdef_pt0_value;
+
+        $active_ref01_resdata_pt0_result = $active_ref01_ent->patch($active_ref01_data_pt0_up, null);
+        $active_ref01_resdata_pt0 = Helpers::to_map(is_object($active_ref01_resdata_pt0_result) && method_exists($active_ref01_resdata_pt0_result, 'data_get') ? $active_ref01_resdata_pt0_result->data_get() : $active_ref01_resdata_pt0_result);
+        $this->assertNotNull($active_ref01_resdata_pt0);
+        $this->assertEquals($active_ref01_resdata_pt0[$active_ref01_markdef_pt0_name], $active_ref01_markdef_pt0_value);
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // LOAD
+        $active_ref01_match_dt0 = [];
+        $active_ref01_data_dt0_loaded = $active_ref01_ent->load($active_ref01_match_dt0, null);
+        $this->assertNotNull($active_ref01_data_dt0_loaded);
 
     }
 }

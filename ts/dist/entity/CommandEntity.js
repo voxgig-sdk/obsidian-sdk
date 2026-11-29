@@ -18,6 +18,7 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
         // The registry name is `makeError`; `error` is the local alias.
         makeError: error, featureHook, makePoint, makeRequest, makeResponse, makeResult, makeSpec, } = utility;
         let fres = undefined;
+        let predone = false;
         let ctx = makeContext({
             opname: 'list',
             ctrl,
@@ -66,6 +67,7 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
             if (ctx.out.result instanceof Error) {
                 return error(ctx, ctx.out.result);
             }
+            predone = true;
             fres = featureHook(ctx, 'PreDone');
             if (fres instanceof Promise) {
                 await fres;
@@ -80,9 +82,12 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
         catch (err) {
             // What a hook throws here must not escape the cleaning below.
             try {
-                fres = featureHook(ctx, 'PreUnexpected');
-                if (fres instanceof Promise) {
-                    await fres;
+                // Once per operation: makeError fires it for its own error.
+                if (!ctx.unexpectedFired) {
+                    fres = featureHook(ctx, 'PreUnexpected');
+                    if (fres instanceof Promise) {
+                        await fres;
+                    }
                 }
             }
             catch (hookerr) {
@@ -98,6 +103,12 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
                 return undefined;
             }
         }
+        finally {
+            // A refusal, a failed step or a throw left before PreDone.
+            if (!predone) {
+                await this._lateDone(ctx);
+            }
+        }
     }
     async create(reqdata, ctrl) {
         const utility = this._utility;
@@ -105,6 +116,7 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
         // The registry name is `makeError`; `error` is the local alias.
         makeError: error, featureHook, makePoint, makeRequest, makeResponse, makeResult, makeSpec, } = utility;
         let fres = undefined;
+        let predone = false;
         let ctx = makeContext({
             opname: 'create',
             ctrl,
@@ -153,6 +165,7 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
             if (ctx.out.result instanceof Error) {
                 return error(ctx, ctx.out.result);
             }
+            predone = true;
             fres = featureHook(ctx, 'PreDone');
             if (fres instanceof Promise) {
                 await fres;
@@ -168,9 +181,12 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
         catch (err) {
             // What a hook throws here must not escape the cleaning below.
             try {
-                fres = featureHook(ctx, 'PreUnexpected');
-                if (fres instanceof Promise) {
-                    await fres;
+                // Once per operation: makeError fires it for its own error.
+                if (!ctx.unexpectedFired) {
+                    fres = featureHook(ctx, 'PreUnexpected');
+                    if (fres instanceof Promise) {
+                        await fres;
+                    }
                 }
             }
             catch (hookerr) {
@@ -184,6 +200,12 @@ class CommandEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
                 // Off-happy-path (throw disabled): typed as any so the method's
                 // Promise<CommandEntity> return stays clean under strict null checks.
                 return undefined;
+            }
+        }
+        finally {
+            // A refusal, a failed step or a throw left before PreDone.
+            if (!predone) {
+                await this._lateDone(ctx);
             }
         }
     }

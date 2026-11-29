@@ -4,6 +4,18 @@
   ],
   "config": ".sdk/doc/qa/vale.ini",
   "routes": {},
+  "identifiers": [
+    "Active",
+    "Command",
+    "Mcp",
+    "ObsidianLocalRest",
+    "Open",
+    "Openapi",
+    "Search",
+    "System",
+    "Tag",
+    "Vault"
+  ],
   "quoted": {
     "SUMMARY.md": [
       "&#39;OK&#39;",
@@ -23,6 +35,7 @@
       "Method-specific parameters.",
       "Number of times this tag is used across the vault.",
       "Optimistic-concurrency token (the `version` from a prior document map).",
+      "Path to the matching file",
       "Request identifier.",
       "SSE stream opened. The server pushes JSON-RPC messages as server-sent events",
       "String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename.",

@@ -30,6 +30,9 @@ class ActiveDirectTest extends TestCase
             $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
             return;
         }
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         $client = $setup["client"];
 
         $params = [];
@@ -39,7 +42,7 @@ class ActiveDirectTest extends TestCase
         }
 
         $result = $client->direct([
-            "path" => "active",
+            "path" => "active/",
             "method" => "GET",
             "params" => $params,
             "query" => $query,

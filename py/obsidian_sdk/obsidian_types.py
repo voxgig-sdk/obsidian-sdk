@@ -17,7 +17,6 @@ from typing import TypedDict, Any
 
 
 class ActiveRequired(TypedDict):
-    destination: dict
     operation: str
     target: Any
     targetType: str
@@ -26,6 +25,7 @@ class ActiveRequired(TypedDict):
 class Active(ActiveRequired, total=False):
     content: str
     createTargetIfMissing: bool
+    destination: dict
     ifMatch: str
     rejectIfContentPreexists: bool
     scope: str
@@ -48,7 +48,6 @@ class ActiveLoadMatch(TypedDict, total=False):
 
 
 class ActiveCreateDataRequired(TypedDict):
-    destination: dict
     operation: str
     target: Any
     targetType: str
@@ -57,25 +56,16 @@ class ActiveCreateDataRequired(TypedDict):
 class ActiveCreateData(ActiveCreateDataRequired, total=False):
     content: str
     createTargetIfMissing: bool
-    ifMatch: str
-    rejectIfContentPreexists: bool
-    scope: str
-    value: Any
-    within: int
-
-
-class ActiveUpdateData(TypedDict, total=False):
-    content: str
-    createTargetIfMissing: bool
     destination: dict
     ifMatch: str
-    operation: str
     rejectIfContentPreexists: bool
     scope: str
-    target: Any
-    targetType: str
     value: Any
     within: int
+
+
+class ActiveUpdateData(TypedDict):
+    pass
 
 
 class ActivePatchData(TypedDict, total=False):
@@ -114,20 +104,6 @@ class CommandCreateData(CommandCreateDataRequired, total=False):
     name: str
 
 
-class Entity1(TypedDict, total=False):
-    authenticated: bool
-    ok: str
-    service: str
-    versions: dict
-
-
-class Entity1LoadMatch(TypedDict, total=False):
-    authenticated: bool
-    ok: str
-    service: str
-    versions: dict
-
-
 class McpRequired(TypedDict):
     jsonrpc: str
     method: str
@@ -138,11 +114,8 @@ class Mcp(McpRequired, total=False):
     params: dict
 
 
-class McpLoadMatchRequired(TypedDict):
+class McpLoadMatch(TypedDict, total=False):
     id: str
-
-
-class McpLoadMatch(McpLoadMatchRequired, total=False):
     jsonrpc: str
     method: str
     params: dict
@@ -158,6 +131,14 @@ class McpCreateData(McpCreateDataRequired, total=False):
     params: dict
 
 
+class ObsidianLocalRest(TypedDict):
+    pass
+
+
+class ObsidianLocalRestLoadMatch(TypedDict):
+    pass
+
+
 class Open(TypedDict, total=False):
     id: str
 
@@ -170,20 +151,46 @@ class OpenCreateData(OpenCreateDataRequired, total=False):
     new_leaf: bool
 
 
+class Openapi(TypedDict):
+    pass
+
+
+class OpenapiLoadMatch(TypedDict):
+    pass
+
+
 class Search(TypedDict):
-    pass
+    filename: str
+    result: Any
 
 
-class SearchCreateData(TypedDict):
-    pass
+class SearchListMatch(TypedDict, total=False):
+    filename: str
+    result: Any
 
 
-class System(TypedDict):
-    pass
+class SearchCreateDataRequired(TypedDict):
+    query: str
+    filename: str
+    result: Any
 
 
-class SystemLoadMatch(TypedDict):
-    pass
+class SearchCreateData(SearchCreateDataRequired, total=False):
+    context_length: float
+
+
+class System(TypedDict, total=False):
+    authenticated: bool
+    ok: str
+    service: str
+    versions: dict
+
+
+class SystemLoadMatch(TypedDict, total=False):
+    authenticated: bool
+    ok: str
+    service: str
+    versions: dict
 
 
 class Tag(TypedDict, total=False):
@@ -197,7 +204,6 @@ class TagListMatch(TypedDict, total=False):
 
 
 class VaultRequired(TypedDict):
-    destination: dict
     operation: str
     target: Any
     targetType: str
@@ -206,6 +212,7 @@ class VaultRequired(TypedDict):
 class Vault(VaultRequired, total=False):
     content: str
     createTargetIfMissing: bool
+    destination: dict
     files: list
     id: str
     ifMatch: str
@@ -237,7 +244,6 @@ class VaultListMatch(TypedDict, total=False):
 
 class VaultCreateDataRequired(TypedDict):
     id: str
-    destination: dict
     operation: str
     target: Any
     targetType: str
@@ -246,31 +252,17 @@ class VaultCreateDataRequired(TypedDict):
 class VaultCreateData(VaultCreateDataRequired, total=False):
     content: str
     createTargetIfMissing: bool
-    files: list
-    ifMatch: str
-    rejectIfContentPreexists: bool
-    scope: str
-    value: Any
-    within: int
-
-
-class VaultUpdateDataRequired(TypedDict):
-    id: str
-
-
-class VaultUpdateData(VaultUpdateDataRequired, total=False):
-    content: str
-    createTargetIfMissing: bool
     destination: dict
     files: list
     ifMatch: str
-    operation: str
     rejectIfContentPreexists: bool
     scope: str
-    target: Any
-    targetType: str
     value: Any
     within: int
+
+
+class VaultUpdateData(TypedDict):
+    id: str
 
 
 class VaultPatchDataRequired(TypedDict):
@@ -281,7 +273,6 @@ class VaultPatchData(VaultPatchDataRequired, total=False):
     content: str
     createTargetIfMissing: bool
     destination: dict
-    files: list
     ifMatch: str
     operation: str
     rejectIfContentPreexists: bool

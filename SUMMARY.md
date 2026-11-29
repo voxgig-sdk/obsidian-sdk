@@ -17,7 +17,7 @@
 
 This guide introduces the API, the client libraries, and the companion tools in this repository. Start with the API capabilities, choose a client for your application, and use the linked reference when you need exact request and response details.
 
-The selected API surface contains 9 entities and 23 HTTP routes. There are 7 SDK targets and 2 companion tools.
+The selected API surface contains 10 entities and 23 HTTP routes. There are 7 SDK targets and 2 companion tools.
 
 An entity groups related API operations. An operation can have several routes with different inputs or authentication requirements. The SDK exposes the entity and its operations using the conventions of the selected language.
 
@@ -43,18 +43,6 @@ Results: Success; A list of available commands.
 
 SDK operations: `create`, `list`.
 
-### Entity1
-
-Results: Success.
-
-SDK operations: `load`.
-
-Key fields to recognise:
-
-- `authenticated`: Is your current request authenticated?
-- `ok`: &#39;OK&#39;
-- `service`: &#39;Obsidian Local REST API&#39;
-
 ### Mcp
 
 Results: Message handled. Response body contains the JSON-RPC result, or may be empty for notifications. On session initialization the `Mcp-Session-Id` response header contains the new session ID.; SSE stream opened. The server pushes JSON-RPC messages as server-sent events.
@@ -68,23 +56,45 @@ Key fields to recognise:
 - `method`: MCP method to invoke.
 - `params`: Method-specific parameters.
 
+### ObsidianLocalRest
+
+Results: Success.
+
+SDK operations: `load`.
+
 ### Open
 
 Results: Success.
 
 SDK operations: `create`.
 
+### Openapi
+
+Results: Success.
+
+SDK operations: `load`.
+
 ### Search
 
 Results: Success.
 
-SDK operations: `create`.
+SDK operations: `create`, `list`.
+
+Key fields to recognise:
+
+- `filename`: Path to the matching file
 
 ### System
 
 Results: Success.
 
 SDK operations: `load`.
+
+Key fields to recognise:
+
+- `authenticated`: Is your current request authenticated?
+- `ok`: &#39;OK&#39;
+- `service`: &#39;Obsidian Local REST API&#39;
 
 ### Tag
 
@@ -124,14 +134,14 @@ Use this map to locate a capability. Consult the entity reference before supplyi
 | Active | `update` | `PUT /active/` | Required |
 | Command | `create` | `POST /commands/{commandId}/` | Required |
 | Command | `list` | `GET /commands/` | Required |
-| Entity1 | `load` | `GET /` | Required |
 | Mcp | `create` | `POST /mcp/` | Required |
 | Mcp | `load` | `GET /mcp/` | Required |
+| ObsidianLocalRest | `load` | `GET /obsidian-local-rest-api.crt` | Required |
 | Open | `create` | `POST /open/{filename}` | Required |
+| Openapi | `load` | `GET /openapi.yaml` | Required |
 | Search | `create` | `POST /search/simple/` | Required |
-| Search | `create` | `POST /search/` | Required |
-| System | `load` | `GET /obsidian-local-rest-api.crt` | Required |
-| System | `load` | `GET /openapi.yaml` | Required |
+| Search | `list` | `POST /search/` | Required |
+| System | `load` | `GET /` | Required |
 | Tag | `list` | `GET /tags/` | Required |
 | Vault | `create` | `POST /vault/{filename}` | Required |
 | Vault | `list` | `GET /vault/` | Required |
@@ -167,7 +177,7 @@ Choose the language already used by your application or service. The clients rep
 | Client | Repository directory | Distribution |
 | --- | --- | --- |
 | C | `c/` | Build from source |
-| Golang | `go/` | Build from source |
+| Go | `go/` | Build from source |
 | Lua | `lua/` | Build from source |
 | PHP | `php/` | Build from source |
 | Python | `py/` | Build from source |
@@ -193,8 +203,8 @@ Use the MCP server to expose supported API operations to an MCP client.
 
 Repository directory: `go-mcp/`. Not published. Build from the go-mcp directory.
 
-- `obsidian_list`: List records for an entity. Supported entities: `command`, `tag`, `vault`.
-- `obsidian_load`: Load one record for an entity. Supported entities: `active`, `entity1`, `mcp`, `system`, `vault`.
+- `obsidian_list`: List records for an entity. Supported entities: `command`, `search`, `tag`, `vault`.
+- `obsidian_load`: Load one record for an entity. Supported entities: `active`, `mcp`, `obsidian_local_rest`, `openapi`, `system`, `vault`.
 
 ## Operational features
 

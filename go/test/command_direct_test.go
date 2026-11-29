@@ -33,11 +33,14 @@ func TestCommandDirect(t *testing.T) {
 			t.Skip(_reason)
 			return
 		}
+		if setup.live {
+			livePace()
+		}
 		client := setup.client
 
 
 		result, err := client.Direct(map[string]any{
-			"path":   "commands",
+			"path":   "commands/",
 			"method": "GET",
 			"params": map[string]any{},
 		})
@@ -118,7 +121,7 @@ func commandDirectSetup(mockres any) *commandDirectSetupResult {
 		} {
 			mergedOpts[k] = v
 		}
-		client := sdk.NewObsidianSDK(mergedOpts)
+		client := newClient(mergedOpts)
 
 		idmap := map[string]any{}
 		if entidRaw, ok := env["OBSIDIAN_TEST_COMMAND_ENTID"]; ok {
@@ -147,7 +150,7 @@ func commandDirectSetup(mockres any) *commandDirectSetupResult {
 		}, nil
 	}
 
-	client := sdk.NewObsidianSDK(map[string]any{
+	client := newClient(map[string]any{
 		"base": "http://localhost:8080",
 		"system": map[string]any{
 			"fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),

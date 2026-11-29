@@ -14,7 +14,7 @@ typedef struct search_entity {
   voxgig_value* data;     // Map
   voxgig_value* mtch;     // Map
   Context* entctx;
-  // Set once a successful `remove` resolves on this instance.
+  // Set when a remove marks this instance deleted.
   bool deleted;
 } search_entity;
 
@@ -72,6 +72,13 @@ Entity* search_entity_new(ObsidianSDK* client, voxgig_value* entopts) {
   return (Entity*)self;
 }
 
+// A failed step leaves through make_error, then PreDone, which it skipped.
+static voxgig_value* search_failed(Context* ctx, PNError* e, PNError** err) {
+  voxgig_value* out = make_error_util(ctx, e, err);
+  feature_hook_util(ctx, "PreDone");
+  return out;
+}
+
 // Pipeline: make_point -> make_spec -> make_request -> make_response ->
 // make_result -> post_done -> done. Feature hooks fire between stages.
 static voxgig_value* search_run_op(search_entity* self, Context* ctx,
@@ -82,27 +89,27 @@ static voxgig_value* search_run_op(search_entity* self, Context* ctx,
 
   feature_hook_util(ctx, "PrePoint");
   voxgig_value* point = make_point_util(ctx, &e);
-  if (e) return make_error_util(ctx, e, err);
+  if (e) return search_failed(ctx, e, err);
   ctx_out_set_point_val(ctx, point);
 
   feature_hook_util(ctx, "PreSpec");
   Spec* spec = make_spec_util(ctx, &e);
-  if (e) return make_error_util(ctx, e, err);
+  if (e) return search_failed(ctx, e, err);
   ctx->out_spec = spec;
 
   feature_hook_util(ctx, "PreRequest");
   Response* resp = make_request_util(ctx, &e);
-  if (e) return make_error_util(ctx, e, err);
+  if (e) return search_failed(ctx, e, err);
   ctx->out_request = resp;
 
   feature_hook_util(ctx, "PreResponse");
   Response* resp2 = make_response_util(ctx, &e);
-  if (e) return make_error_util(ctx, e, err);
+  if (e) return search_failed(ctx, e, err);
   ctx->out_response = resp2;
 
   feature_hook_util(ctx, "PreResult");
   SdkResult* result = make_result_util(ctx, &e);
-  if (e) return make_error_util(ctx, e, err);
+  if (e) return search_failed(ctx, e, err);
   ctx->out_result = result;
 
   feature_hook_util(ctx, "PreDone");
@@ -128,15 +135,13 @@ static voxgig_value* search_stream_items(voxgig_value* data, PNError** err) {
 }
 
 // Streaming operation. Runs `action` through the full pipeline and returns a
-// List of the result items, so the `streaming` feature's incremental output
-// is reachable from a generated entity (a normal op call materialises the
-// whole result). This runtime is synchronous and C has no lazy iterators, so
-// the returned value is a List cursor the caller walks (voxgig_as_list).
-// `callopts` parameterises the call:
+// List of the result items, so the `streaming` feature's incremental output,
+// when that feature is active, is reachable from a generated entity (a
+// normal op call materialises the whole result). This runtime is synchronous
+// and C has no lazy iterators, so the returned value is a List cursor the
+// caller walks (voxgig_as_list). `callopts` parameterises the call:
 //   - inbound (download): the items/chunks the streaming feature produces when
 //     active, else the materialised items;
-//   - outbound (upload): a `body` in `callopts` is attached to the request
-//     (reqdata `body$`) so the transport can stream a payload;
 //   - `ctrl` (pipeline control) threads pipeline options.
 voxgig_value* search_stream(Entity* e, const char* action, voxgig_value* args,
                              voxgig_value* callopts, PNError** err) {
@@ -168,39 +173,31 @@ voxgig_value* search_stream(Entity* e, const char* action, voxgig_value* args,
   cs.reqmatch = reqmatch;
   Context* ctx = make_context_util(cs, search_ent_ctx(self));
 
-  // Outbound: attach a caller `body` so the transport can stream a payload.
-  voxgig_value* body = getp(stream_opts, "body");
-  if (!v_is_noval(body) && !v_is_null(body)) {
-    voxgig_value* reqdata = voxgig_is_map(ctx->reqdata) ? ctx->reqdata : voxgig_new_map();
-    setp(reqdata, "body$", v_share(body));
-    ctx->reqdata = reqdata;
-  }
-
   PNError* pe = NULL;
 
   feature_hook_util(ctx, "PrePoint");
   voxgig_value* point = make_point_util(ctx, &pe);
-  if (pe) return search_stream_items(make_error_util(ctx, pe, err), err);
+  if (pe) return search_stream_items(search_failed(ctx, pe, err), err);
   ctx_out_set_point_val(ctx, point);
 
   feature_hook_util(ctx, "PreSpec");
   Spec* spec = make_spec_util(ctx, &pe);
-  if (pe) return search_stream_items(make_error_util(ctx, pe, err), err);
+  if (pe) return search_stream_items(search_failed(ctx, pe, err), err);
   ctx->out_spec = spec;
 
   feature_hook_util(ctx, "PreRequest");
   Response* resp = make_request_util(ctx, &pe);
-  if (pe) return search_stream_items(make_error_util(ctx, pe, err), err);
+  if (pe) return search_stream_items(search_failed(ctx, pe, err), err);
   ctx->out_request = resp;
 
   feature_hook_util(ctx, "PreResponse");
   Response* resp2 = make_response_util(ctx, &pe);
-  if (pe) return search_stream_items(make_error_util(ctx, pe, err), err);
+  if (pe) return search_stream_items(search_failed(ctx, pe, err), err);
   ctx->out_response = resp2;
 
   feature_hook_util(ctx, "PreResult");
   SdkResult* result = make_result_util(ctx, &pe);
-  if (pe) return search_stream_items(make_error_util(ctx, pe, err), err);
+  if (pe) return search_stream_items(search_failed(ctx, pe, err), err);
   ctx->out_result = result;
 
   feature_hook_util(ctx, "PreDone");
@@ -236,8 +233,7 @@ static Entity* search_make(Entity* e) {
 static voxgig_value* search_data(Entity* e, voxgig_value* args) {
   search_entity* self = (search_entity*)e;
   if (args && !v_is_noval(args) && !v_is_null(args)) {
-    voxgig_value* cloned = to_map(voxgig_clone(args));
-    self->data = voxgig_is_map(cloned) ? cloned : voxgig_new_map();
+    self->data = voxgig_clone(args);
     feature_hook_util(search_ent_ctx(self), "SetData");
   }
   feature_hook_util(search_ent_ctx(self), "GetData");
@@ -261,11 +257,45 @@ static Entity* search_load(Entity* e, voxgig_value* reqarg, voxgig_value* ctrl, 
   return NULL;
 }
 
-static Entity** search_list(Entity* e, voxgig_value* reqarg, voxgig_value* ctrl, PNError** err) {
-  (void)e; (void)reqarg; (void)ctrl;
-  *err = unsupported_op("list", "search");
-  return NULL;
+
+static void search_list_postdone(search_entity* self, Context* ctx) {
+  SdkResult* result = ctx->result;
+  if (result) {
+    voxgig_value* resmatch = result->resmatch;
+    if (voxgig_is_map(resmatch)) self->mtch = resmatch;
+  }
 }
+
+static Entity** search_list(Entity* e, voxgig_value* reqmatch, voxgig_value* ctrl, PNError** err) {
+  search_entity* self = (search_entity*)e;
+  CtxSpec cs;
+  memset(&cs, 0, sizeof(cs));
+  cs.opname = "list";
+  cs.ctrl = ctrl;
+  cs.mtch = self->mtch;
+  cs.data = self->data;
+  cs.reqmatch = reqmatch;
+  Context* ctx = make_context_util(cs, search_ent_ctx(self));
+  voxgig_value* out = search_run_op(self, ctx, search_list_postdone, err);
+  if (*err) return NULL;
+
+  // `list` resolves to one ENTITY per record. make_result cannot build them
+  // here - it works in voxgig_value, which has no slot for an entity - so the
+  // op does, mirroring what the dynamic targets get from make_result. The
+  // array is NULL-terminated.
+  size_t n = voxgig_is_list(out) ? voxgig_as_list(out)->len : 0;
+  Entity** items = (Entity**)calloc(n + 1, sizeof(Entity*));
+  for (size_t i = 0; i < n; i++) {
+    voxgig_value* entry = voxgig_as_list(out)->items[i];
+    Entity* ent = e->vt->make(e);
+    ent->vt->data(ent, entry);
+    items[i] = ent;
+  }
+  items[n] = NULL;
+
+  return items;
+}
+
 
 
 static void search_create_postdone(search_entity* self, Context* ctx) {
@@ -294,7 +324,6 @@ static Entity* search_create(Entity* e, voxgig_value* reqdata, voxgig_value* ctr
 
   // The operation resolves to THIS entity: run_op has just absorbed the
   // result into it, and the caller reaches the record through vt->data.
-  // See AGENTS.md "Entity operations return ENTITIES".
 
   return e;
 }
@@ -318,9 +347,9 @@ static Entity* search_remove(Entity* e, voxgig_value* reqarg, voxgig_value* ctrl
   return NULL;
 }
 
-// `remove` resolves to the entity, marked. The instance KEEPS the data it
-// held - a caller can still read what was deleted - but it is no longer a
-// live record.
+// A remove resolves to the entity, marked deleted. The instance KEEPS the
+// data it held - a caller can still read what was deleted - but it is no
+// longer a live record.
 static void search_mark_deleted(Entity* e) {
   ((search_entity*)e)->deleted = true;
 }

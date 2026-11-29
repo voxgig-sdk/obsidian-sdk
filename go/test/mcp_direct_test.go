@@ -30,11 +30,14 @@ func TestMcpDirect(t *testing.T) {
 			t.Skip(_reason)
 			return
 		}
+		if setup.live {
+			livePace()
+		}
 		client := setup.client
 
 
 		result, err := client.Direct(map[string]any{
-			"path":   "mcp",
+			"path":   "mcp/",
 			"method": "GET",
 			"params": map[string]any{},
 		})
@@ -124,7 +127,7 @@ func mcpDirectSetup(mockres any) *mcpDirectSetupResult {
 		} {
 			mergedOpts[k] = v
 		}
-		client := sdk.NewObsidianSDK(mergedOpts)
+		client := newClient(mergedOpts)
 
 		idmap := map[string]any{}
 		if entidRaw, ok := env["OBSIDIAN_TEST_MCP_ENTID"]; ok {
@@ -153,7 +156,7 @@ func mcpDirectSetup(mockres any) *mcpDirectSetupResult {
 		}, nil
 	}
 
-	client := sdk.NewObsidianSDK(map[string]any{
+	client := newClient(map[string]any{
 		"base": "http://localhost:8080",
 		"system": map[string]any{
 			"fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),

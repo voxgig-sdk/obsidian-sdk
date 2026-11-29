@@ -46,7 +46,7 @@ describe("CommandEntity", function()
     assert.is_not_nil(ent)
   end)
 
-  -- Feature #4: the entity stream(action, ...) method runs the op pipeline and
+  -- The entity stream(action, ...) method runs the op pipeline and
   -- returns an iterator over result items. With the streaming feature active it
   -- yields the feature's incremental output; otherwise it falls back to the
   -- materialised list so stream always yields.
@@ -154,6 +154,8 @@ describe("CommandEntity", function()
         return
       end
     end
+    if setup.live and os.getenv("VOXGIG_GETONLY_GUARD") == "TRUE" then
+      print("LIVE STEP {\"id\":\"command.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /commands/{commandId}/\"}")
     local client = setup.client
 
     -- Bootstrap entity data from existing test data.
@@ -164,6 +166,33 @@ describe("CommandEntity", function()
       command_ref01_data = helpers.to_map(command_ref01_data_raw[1][2])
     end
 
+    if setup.live then
+      runner.live_pace()
+    end
+    -- LIST
+    local command_ref01_ent = client:Command(nil)
+    local command_ref01_match = {}
+
+    local command_ref01_list_result, err = command_ref01_ent:list(command_ref01_match, nil)
+    assert.is_nil(err)
+    assert.is_table(command_ref01_list_result)
+
+      return
+    end
+
+    local client = setup.client
+
+    -- Bootstrap entity data from existing test data.
+    local command_ref01_data_raw = vs.items(helpers.to_map(
+      vs.getpath(setup.data, "existing.command")))
+    local command_ref01_data = nil
+    if #command_ref01_data_raw > 0 then
+      command_ref01_data = helpers.to_map(command_ref01_data_raw[1][2])
+    end
+
+    if setup.live then
+      runner.live_pace()
+    end
     -- LIST
     local command_ref01_ent = client:Command(nil)
     local command_ref01_match = {}

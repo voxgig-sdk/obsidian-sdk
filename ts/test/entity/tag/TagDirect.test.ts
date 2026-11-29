@@ -20,7 +20,7 @@ import {
 } from '../../utility'
 
 
-loadEnvLocal(__dirname + '/../../../.env.local')
+loadEnvLocal(__dirname + '/../../../../.env.local')
 
 
 describe('TagDirect', async () => {
@@ -49,7 +49,7 @@ describe('TagDirect', async () => {
     const query: any = {}
 
     const result: any = await client.direct({
-      path: 'tags',
+      path: 'tags/',
       method: 'GET',
       params,
       query,

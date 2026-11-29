@@ -40,7 +40,7 @@ class ObsidianSDK
 
     @options = utility.make_options.call(@_rootctx)
 
-    if VoxgigStruct.getpath(@options, "feature.test.active") == true
+    if ObsidianStruct.getpath(@options, "feature.test.active") == true
       @mode = "test"
     end
 
@@ -48,30 +48,46 @@ class ObsidianSDK
 
     # Add features in the resolved order (make_options puts an explicit array
     # order first, else defaults to test-first). Ordering matters: the `test`
-    # feature installs the base mock transport and the transport features
-    # (retry/cache/netsim/proxy/ratelimit) wrap whatever is current, so `test`
+    # feature installs the base mock transport and the features whose model
+    # declares `transport: 'wrap'` wrap whatever is current, so `test`
     # must be added before them to sit at the base of the chain.
-    feature_opts = ObsidianHelpers.to_map(VoxgigStruct.getprop(@options, "feature"))
+    feature_opts = ObsidianHelpers.to_map(ObsidianStruct.getprop(@options, "feature"))
+    active = lambda do |fname|
+      fopts = feature_opts && ObsidianHelpers.to_map(feature_opts[fname])
+      !fopts.nil? && fopts["active"] == true
+    end
+    extend_val = ObsidianStruct.getprop(@options, "extend")
+    extend_list = (extend_val.is_a?(Array) ? extend_val : []).select { |f| f.respond_to?(:get_name) }
+    placed = []
     if feature_opts
-      featureorder = VoxgigStruct.getpath(@options, "__derived__.featureorder")
+      featureorder = ObsidianStruct.getpath(@options, "__derived__.featureorder")
       if featureorder.is_a?(Array)
         featureorder.each do |fname|
-          fopts = ObsidianHelpers.to_map(feature_opts[fname])
-          if fopts && fopts["active"] == true
-            utility.feature_add.call(@_rootctx, ObsidianFeatures.make_feature(fname))
+          next unless active.call(fname)
+          gen = ObsidianFeatures.make_feature(fname)
+          # An active name with no generated class is legal when an
+          # extend-supplied instance carries that name (station's adopt
+          # path): the instance takes the slot the order gives its name.
+          carried = gen.get_name == fname ? nil : extend_list.find { |f| f.get_name == fname }
+          if carried
+            placed << carried
+            utility.feature_add.call(@_rootctx, carried)
+          else
+            utility.feature_add.call(@_rootctx, gen)
           end
         end
       end
     end
 
-    # Add extension features.
-    extend_val = VoxgigStruct.getprop(@options, "extend")
-    if extend_val.is_a?(Array)
-      extend_val.each do |f|
-        if f.respond_to?(:get_name)
-          utility.feature_add.call(@_rootctx, f)
-        end
-      end
+    # An extend feature is active by its option, else by its own flag.
+    ext_active = lambda do |f|
+      fopts = feature_opts && ObsidianHelpers.to_map(feature_opts[f.get_name])
+      next fopts["active"] == true if fopts && !fopts["active"].nil?
+      f.respond_to?(:get_active) && f.get_active == true
+    end
+    extend_list.each do |f|
+      next if placed.any? { |p| p.equal?(f) } || !ext_active.call(f)
+      utility.feature_add.call(@_rootctx, f)
     end
 
     # Initialize features.
@@ -83,7 +99,7 @@ class ObsidianSDK
   end
 
   def options_map
-    out = VoxgigStruct.clone(@options)
+    out = ObsidianStruct.clone(@options)
     out.is_a?(Hash) ? out : {}
   end
 
@@ -99,7 +115,7 @@ class ObsidianSDK
   # client's printed form is its name alone; `options_map` is the
   # documented way to read them back.
   def to_s
-    "Obsidian " + VoxgigStruct.jsonify({ "name" => "Obsidian" })
+    "Obsidian " + ObsidianStruct.jsonify({ "name" => "Obsidian" })
   end
 
   def inspect
@@ -110,7 +126,7 @@ class ObsidianSDK
     utility = @_utility
     fetchargs ||= {}
 
-    ctrl = ObsidianHelpers.to_map(VoxgigStruct.getprop(fetchargs, "ctrl")) || {}
+    ctrl = ObsidianHelpers.to_map(ObsidianStruct.getprop(fetchargs, "ctrl")) || {}
 
     ctx = utility.make_context.call({
       "opname" => "prepare",
@@ -118,39 +134,46 @@ class ObsidianSDK
     }, @_rootctx)
 
     opts = @options
-    path = VoxgigStruct.getprop(fetchargs, "path") || ""
+    path = ObsidianStruct.getprop(fetchargs, "path") || ""
     path = "" unless path.is_a?(String)
-    method_val = VoxgigStruct.getprop(fetchargs, "method") || "GET"
+    method_val = ObsidianStruct.getprop(fetchargs, "method") || "GET"
     method_val = "GET" unless method_val.is_a?(String) && "" != method_val
     method_val = method_val.upcase
-    allow_method = VoxgigStruct.getpath(opts, "allow.method")
+    allow_method = ObsidianStruct.getpath(opts, "allow.method")
     unless ObsidianUtilities.allowed(allow_method, method_val)
       raise ctx.make_error("spec_method_allow",
         "Method \"#{method_val}\" not allowed by SDK option allow.method value: \"#{allow_method}\"")
     end
-    params = ObsidianHelpers.to_map(VoxgigStruct.getprop(fetchargs, "params")) || {}
-    query = ObsidianHelpers.to_map(VoxgigStruct.getprop(fetchargs, "query")) || {}
+    params = ObsidianHelpers.to_map(ObsidianStruct.getprop(fetchargs, "params")) || {}
+    query = ObsidianHelpers.to_map(ObsidianStruct.getprop(fetchargs, "query")) || {}
     headers = utility.prepare_headers.call(ctx)
 
-    base = VoxgigStruct.getprop(opts, "base") || ""
+    base = ObsidianStruct.getprop(opts, "base") || ""
     base = "" unless base.is_a?(String)
-    prefix = VoxgigStruct.getprop(opts, "prefix") || ""
+    prefix = ObsidianStruct.getprop(opts, "prefix") || ""
     prefix = "" unless prefix.is_a?(String)
-    suffix = VoxgigStruct.getprop(opts, "suffix") || ""
+    suffix = ObsidianStruct.getprop(opts, "suffix") || ""
     suffix = "" unless suffix.is_a?(String)
 
     ctx.spec = ObsidianSpec.new({
       "base" => base, "prefix" => prefix, "suffix" => suffix,
       "path" => path, "method" => method_val,
       "params" => params, "query" => query, "headers" => headers,
-      "body" => VoxgigStruct.getprop(fetchargs, "body"),
+      "body" => ObsidianStruct.getprop(fetchargs, "body"),
       "step" => "start",
     })
 
     # Merge user-provided headers.
-    uh = VoxgigStruct.getprop(fetchargs, "headers")
+    uh = ObsidianStruct.getprop(fetchargs, "headers")
     if uh.is_a?(Hash)
       uh.each { |k, v| ctx.spec.headers[k] = v }
+    end
+
+    # A raw request has no point to declare its response type, so it asks
+    # for the JSON it reads: an API that negotiates on Accept otherwise
+    # answers in its own default format. A caller's own accept wins.
+    unless ctx.spec.headers.keys.any? { |k| k.to_s.downcase == "accept" }
+      ctx.spec.headers["accept"] = "application/json"
     end
 
     _, err = utility.prepare_auth.call(ctx)
@@ -177,17 +200,17 @@ class ObsidianSDK
 
   # Is this raw-access op permitted by the SDK's allow.op option?
   def op_allowed?(op)
-    ObsidianUtilities.allowed(VoxgigStruct.getpath(@options, "allow.op"), op)
+    ObsidianUtilities.allowed(ObsidianStruct.getpath(@options, "allow.op"), op)
   end
 
   def op_denied(op)
-    allow_op = VoxgigStruct.getpath(@options, "allow.op")
+    allow_op = ObsidianStruct.getpath(@options, "allow.op")
     {
       "ok" => false,
       "err" => ObsidianError.new(
-        "#{op}_allow",
         "ObsidianSDK: #{op}: operation not allowed by" \
-        " SDK option allow.op value: \"#{allow_op}\""),
+        " SDK option allow.op value: \"#{allow_op}\"",
+        code: "#{op}_allow"),
     }
   end
 
@@ -208,7 +231,7 @@ class ObsidianSDK
     end
 
     fetchargs ||= {}
-    ctrl = ObsidianHelpers.to_map(VoxgigStruct.getprop(fetchargs, "ctrl")) || {}
+    ctrl = ObsidianHelpers.to_map(ObsidianStruct.getprop(fetchargs, "ctrl")) || {}
 
     ctx = utility.make_context.call({
       "opname" => "direct",
@@ -228,8 +251,8 @@ class ObsidianSDK
     end
 
     if fetched.is_a?(Hash)
-      status = ObsidianHelpers.to_int(VoxgigStruct.getprop(fetched, "status"))
-      headers = VoxgigStruct.getprop(fetched, "headers") || {}
+      status = ObsidianHelpers.to_int(ObsidianStruct.getprop(fetched, "status"))
+      headers = ObsidianStruct.getprop(fetched, "headers") || {}
 
       # No-body responses (204, 304) and explicit zero content-length must
       # skip JSON parsing — calling json() on an empty body errors.
@@ -239,7 +262,7 @@ class ObsidianSDK
       json_data = nil
       body_err = nil
       unless no_body
-        jf = VoxgigStruct.getprop(fetched, "json")
+        jf = ObsidianStruct.getprop(fetched, "json")
         if jf.is_a?(Proc)
           begin
             json_data = jf.call
@@ -248,11 +271,11 @@ class ObsidianSDK
             json_data = nil
           end
         end
-        if true == VoxgigStruct.getprop(fetched, "unreadable")
+        if true == ObsidianStruct.getprop(fetched, "unreadable")
           failed = status >= 200 && status < 300 ? nil : ctx.make_error("request_status",
-            "request: #{status}: #{VoxgigStruct.getprop(fetched, 'statusText')}")
+            "request: #{status}: #{ObsidianStruct.getprop(fetched, 'statusText')}")
           body_err = ObsidianUtilities::UnreadableBody.call(ctx, status, headers,
-            VoxgigStruct.getprop(fetched, "body"), fetchdef["headers"], failed)
+            ObsidianStruct.getprop(fetched, "body"), fetchdef["headers"], failed)
         end
       end
 
@@ -281,8 +304,8 @@ class ObsidianSDK
   # as a top-level `errors` array, so status alone would report a failed
   # query as ok.
   #
-  # NOTE: like direct, this bypasses the feature pipeline — no retry,
-  # ratelimit or paging features apply.
+  # NOTE: like direct, this bypasses the feature pipeline: no feature
+  # hook runs on this path.
   def graphql(query, variables = nil, ctrl = nil)
     return op_denied("graphql") unless op_allowed?("graphql")
 
@@ -298,7 +321,7 @@ class ObsidianSDK
     # body, and the raw path represents a non-2xx as ok:false with no err —
     # so returning early on status would discard the server's own
     # diagnostics, which are the only useful part of that response.
-    errors = VoxgigStruct.getpath(res, "data.errors")
+    errors = ObsidianStruct.getpath(res, "data.errors")
 
     if errors.is_a?(Array) && !errors.empty?
       first = errors[0].is_a?(Hash) ? errors[0] : {}
@@ -306,7 +329,7 @@ class ObsidianSDK
       msg = "graphql error" if msg.nil? || msg.to_s.empty?
       res["ok"] = false
       res["err"] = ObsidianError.new(
-        "graphql_error", "ObsidianSDK: graphql: #{msg}")
+        "ObsidianSDK: graphql: #{msg}", code: "graphql_error")
       res["graphql"] = errors
     end
 
@@ -317,78 +340,85 @@ class ObsidianSDK
   # Canonical facade: client.Active.list / client.Active.load({ "id" => ... })
   def Active(data = nil)
     require_relative 'entity/active_entity'
-    ActiveEntity.new(self, data)
+    Obsidian::ActiveEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Command.list / client.Command.load({ "id" => ... })
   def Command(data = nil)
     require_relative 'entity/command_entity'
-    CommandEntity.new(self, data)
-  end
-
-
-  # Canonical facade: client.Entity1.list / client.Entity1.load({ "id" => ... })
-  def Entity1(data = nil)
-    require_relative 'entity/entity1_entity'
-    Entity1Entity.new(self, data)
+    Obsidian::CommandEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Mcp.list / client.Mcp.load({ "id" => ... })
   def Mcp(data = nil)
     require_relative 'entity/mcp_entity'
-    McpEntity.new(self, data)
+    Obsidian::McpEntity.new(self, data)
+  end
+
+
+  # Canonical facade: client.ObsidianLocalRest.list / client.ObsidianLocalRest.load({ "id" => ... })
+  def ObsidianLocalRest(data = nil)
+    require_relative 'entity/obsidian_local_rest_entity'
+    Obsidian::ObsidianLocalRestEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Open.list / client.Open.load({ "id" => ... })
   def Open(data = nil)
     require_relative 'entity/open_entity'
-    OpenEntity.new(self, data)
+    Obsidian::OpenEntity.new(self, data)
+  end
+
+
+  # Canonical facade: client.Openapi.list / client.Openapi.load({ "id" => ... })
+  def Openapi(data = nil)
+    require_relative 'entity/openapi_entity'
+    Obsidian::OpenapiEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Search.list / client.Search.load({ "id" => ... })
   def Search(data = nil)
     require_relative 'entity/search_entity'
-    SearchEntity.new(self, data)
+    Obsidian::SearchEntity.new(self, data)
   end
 
 
   # Canonical facade: client.System.list / client.System.load({ "id" => ... })
   def System(data = nil)
     require_relative 'entity/system_entity'
-    SystemEntity.new(self, data)
+    Obsidian::SystemEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Tag.list / client.Tag.load({ "id" => ... })
   def Tag(data = nil)
     require_relative 'entity/tag_entity'
-    TagEntity.new(self, data)
+    Obsidian::TagEntity.new(self, data)
   end
 
 
   # Canonical facade: client.Vault.list / client.Vault.load({ "id" => ... })
   def Vault(data = nil)
     require_relative 'entity/vault_entity'
-    VaultEntity.new(self, data)
+    Obsidian::VaultEntity.new(self, data)
   end
 
 
 
   def self.test(testopts = nil, sdkopts = nil)
     sdkopts = sdkopts || {}
-    sdkopts = VoxgigStruct.clone(sdkopts)
+    sdkopts = ObsidianStruct.clone(sdkopts)
     sdkopts = {} unless sdkopts.is_a?(Hash)
 
     testopts = testopts || {}
-    testopts = VoxgigStruct.clone(testopts)
+    testopts = ObsidianStruct.clone(testopts)
     testopts = {} unless testopts.is_a?(Hash)
     testopts["active"] = true
 
-    VoxgigStruct.setpath(sdkopts, "feature.test", testopts)
+    ObsidianStruct.setpath(sdkopts, "feature.test", testopts)
 
     sdk = ObsidianSDK.new(sdkopts)
     sdk.mode = "test"

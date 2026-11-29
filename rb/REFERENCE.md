@@ -20,13 +20,16 @@ Create a new SDK client instance.
 | Name | Type | Description |
 | --- | --- | --- |
 | `options` | `Hash` | SDK configuration options. |
+| `options["server"]` | `Hash` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `options["apikey"]` | `String` | API key for authentication. |
-| `options["base"]` | `String` | Base URL for API requests. |
-| `options["prefix"]` | `String` | URL prefix appended after base. |
-| `options["suffix"]` | `String` | URL suffix appended after path. |
-| `options["headers"]` | `Hash` | Custom headers for all requests. |
-| `options["feature"]` | `Hash` | Feature configuration. |
-| `options["system"]` | `Hash` | System overrides (e.g. custom fetch). |
+| `options["base"]` | `String` | Base URL of the API server. |
+| `options["prefix"]` | `String` | URL path prefix prepended to all requests. |
+| `options["suffix"]` | `String` | URL path suffix appended to all requests. |
+| `options["headers"]` | `Hash` | Headers sent with every request. |
+| `options["feature"]` | `Hash` | Feature activation flags. |
+| `options["extend"]` | `Array` | Additional feature instances to load. |
+| `options["system"]` | `Hash` | System overrides, such as a custom fetch function. |
+| `options["tls"]` | `Hash` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Static Methods
@@ -50,17 +53,21 @@ Create a new `Active` entity instance. Pass `nil` for no initial data.
 
 Create a new `Command` entity instance. Pass `nil` for no initial data.
 
-#### `Entity1(data = nil)`
-
-Create a new `Entity1` entity instance. Pass `nil` for no initial data.
-
 #### `Mcp(data = nil)`
 
 Create a new `Mcp` entity instance. Pass `nil` for no initial data.
 
+#### `ObsidianLocalRest(data = nil)`
+
+Create a new `ObsidianLocalRest` entity instance. Pass `nil` for no initial data.
+
 #### `Open(data = nil)`
 
 Create a new `Open` entity instance. Pass `nil` for no initial data.
+
+#### `Openapi(data = nil)`
+
+Create a new `Openapi` entity instance. Pass `nil` for no initial data.
 
 #### `Search(data = nil)`
 
@@ -128,32 +135,17 @@ active = client.Active
 | --- | --- | --- | --- |
 | `content` | `String` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `Boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `Hash` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `Hash` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `String` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `String` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `Boolean` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `String` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `Object` | Yes | The node to edit. |
 | `targetType` | `String` | Yes | The kind of node to edit. |
-| `value` | `Object` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `Object` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `Integer` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
-
-#### `create(reqdata, ctrl = nil) -> result`
-
-Create a new entity with the given data. Returns the created entity and raises on error.
-
-```ruby
-result = client.Active.create({
-  "destination" => {}, # Hash
-  "operation" => "example_operation", # String
-  "target" => "example_target", # Object
-  "targetType" => "example_targetType", # String
-})
-```
-
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `String`, or an IO that responds to `read`. An IO is read in full before the request is sent, so that a retry sends the same bytes.
 
 #### `load(reqmatch, ctrl = nil) -> result`
 
@@ -163,9 +155,33 @@ Load a single entity matching the given criteria. Returns the entity, whose reco
 result = client.Active.load()
 ```
 
+#### `create(reqdata, ctrl = nil) -> result`
+
+Create a new entity with the given data. Returns the created entity and raises on error.
+
+```ruby
+result = client.Active.create({
+  "operation" => "example_operation", # String
+  "target" => "example_target", # Object
+  "targetType" => "example_targetType", # String
+})
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `String`, or an IO that responds to `read`. An IO is read in full before the request is sent, so that a retry sends the same bytes.
+
+#### `update(reqdata, ctrl = nil) -> result`
+
+Update an existing entity. Returns the updated entity and raises on error.
+
+```ruby
+result = client.Active.update({
+  # Fields to update
+})
+```
+
 #### `patch(reqdata, ctrl = nil) -> result`
 
-Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Returns the patched entity and raises on error.
+Change part of an existing entity: only the fields given are sent. Returns the patched entity and raises on error.
 
 ```ruby
 result = client.Active.patch({
@@ -179,16 +195,6 @@ Remove the entity matching the given criteria. Returns the entity, marked as del
 
 ```ruby
 result = client.Active.remove()
-```
-
-#### `update(reqdata, ctrl = nil) -> result`
-
-Update an existing entity. The data must include the entity `id`. Returns the updated entity and raises on error.
-
-```ruby
-result = client.Active.update({
-  # Fields to update
-})
 ```
 
 ### Common Methods
@@ -236,6 +242,15 @@ command = client.Command
 
 ### Operations
 
+#### `list(reqmatch = nil, ctrl = nil) -> Array`
+
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record; `data_get` reads each record. Raises on error.
+
+```ruby
+results = client.Command.list
+results.each { |item| puts item.data_get }
+```
+
 #### `create(reqdata, ctrl = nil) -> result`
 
 Create a new entity with the given data. Returns the created entity and raises on error.
@@ -244,15 +259,6 @@ Create a new entity with the given data. Returns the created entity and raises o
 result = client.Command.create({
   "id" => "example_id", # String
 })
-```
-
-#### `list(reqmatch = nil, ctrl = nil) -> Array`
-
-List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record; `data_get` reads each record. Raises on error.
-
-```ruby
-results = client.Command.list
-results.each { |item| puts item.data_get }
 ```
 
 ### Common Methods
@@ -285,61 +291,6 @@ Return the entity name.
 
 ---
 
-## Entity1Entity
-
-```ruby
-entity1 = client.Entity1
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `authenticated` | `Boolean` | No | Is your current request authenticated? |
-| `ok` | `String` | No | 'OK' |
-| `service` | `String` | No | 'Obsidian Local REST API' |
-| `versions` | `Hash` | No |  |
-
-### Operations
-
-#### `load(reqmatch, ctrl = nil) -> result`
-
-Load a single entity matching the given criteria. Returns the entity, whose record `data_get` reads, and raises on error.
-
-```ruby
-result = client.Entity1.load()
-```
-
-### Common Methods
-
-#### `data_get -> Hash`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set(data)`
-
-Set the entity data.
-
-#### `match_get -> Hash`
-
-Get the entity match criteria.
-
-#### `match_set(match)`
-
-Set the entity match criteria.
-
-#### `make -> Entity`
-
-Create a new `Entity1Entity` instance with the same client and
-options.
-
-#### `get_name -> String`
-
-Return the entity name.
-
-
----
-
 ## McpEntity
 
 ```ruby
@@ -357,6 +308,14 @@ mcp = client.Mcp
 
 ### Operations
 
+#### `load(reqmatch, ctrl = nil) -> result`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get` reads, and raises on error.
+
+```ruby
+result = client.Mcp.load({ "id" => "mcp_id" })
+```
+
 #### `create(reqdata, ctrl = nil) -> result`
 
 Create a new entity with the given data. Returns the created entity and raises on error.
@@ -366,14 +325,6 @@ result = client.Mcp.create({
   "jsonrpc" => "example_jsonrpc", # String
   "method" => "example_method", # String
 })
-```
-
-#### `load(reqmatch, ctrl = nil) -> result`
-
-Load a single entity matching the given criteria. Returns the entity, whose record `data_get` reads, and raises on error.
-
-```ruby
-result = client.Mcp.load({ "id" => "mcp_id" })
 ```
 
 ### Common Methods
@@ -397,6 +348,52 @@ Set the entity match criteria.
 #### `make -> Entity`
 
 Create a new `McpEntity` instance with the same client and
+options.
+
+#### `get_name -> String`
+
+Return the entity name.
+
+
+---
+
+## ObsidianLocalRestEntity
+
+```ruby
+obsidian_local_rest = client.ObsidianLocalRest
+```
+
+### Operations
+
+#### `load(reqmatch, ctrl = nil) -> result`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get` reads, and raises on error.
+
+```ruby
+result = client.ObsidianLocalRest.load()
+```
+
+### Common Methods
+
+#### `data_get -> Hash`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set(data)`
+
+Set the entity data.
+
+#### `match_get -> Hash`
+
+Get the entity match criteria.
+
+#### `match_set(match)`
+
+Set the entity match criteria.
+
+#### `make -> Entity`
+
+Create a new `ObsidianLocalRestEntity` instance with the same client and
 options.
 
 #### `get_name -> String`
@@ -460,21 +457,74 @@ Return the entity name.
 
 ---
 
+## OpenapiEntity
+
+```ruby
+openapi = client.Openapi
+```
+
+### Operations
+
+#### `load(reqmatch, ctrl = nil) -> result`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get` reads, and raises on error.
+
+```ruby
+result = client.Openapi.load()
+```
+
+### Common Methods
+
+#### `data_get -> Hash`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set(data)`
+
+Set the entity data.
+
+#### `match_get -> Hash`
+
+Get the entity match criteria.
+
+#### `match_set(match)`
+
+Set the entity match criteria.
+
+#### `make -> Entity`
+
+Create a new `OpenapiEntity` instance with the same client and
+options.
+
+#### `get_name -> String`
+
+Return the entity name.
+
+
+---
+
 ## SearchEntity
 
 ```ruby
 search = client.Search
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `String` | Yes | Path to the matching file |
+| `result` | `Object` | Yes |  |
+
 ### Operations
 
-#### `create(reqdata, ctrl = nil) -> result`
+#### `list(reqmatch = nil, ctrl = nil) -> Array`
 
-Create a new entity with the given data. Returns the created entity and raises on error.
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record; `data_get` reads each record. Raises on error.
 
 ```ruby
-result = client.Search.create({
-})
+results = client.Search.list
+results.each { |item| puts item.data_get }
 ```
 
 ### Common Methods
@@ -512,6 +562,15 @@ Return the entity name.
 ```ruby
 system = client.System
 ```
+
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `Boolean` | No | Is your current request authenticated? |
+| `ok` | `String` | No | 'OK' |
+| `service` | `String` | No | 'Obsidian Local REST API' |
+| `versions` | `Hash` | No |  |
 
 ### Operations
 
@@ -619,7 +678,7 @@ vault = client.Vault
 | --- | --- | --- | --- |
 | `content` | `String` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `Boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `Hash` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `Hash` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `Array` | No |  |
 | `id` | `String` | No |  |
 | `ifMatch` | `String` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -628,26 +687,10 @@ vault = client.Vault
 | `scope` | `String` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `Object` | Yes | The node to edit. |
 | `targetType` | `String` | Yes | The kind of node to edit. |
-| `value` | `Object` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `Object` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `Integer` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
-
-#### `create(reqdata, ctrl = nil) -> result`
-
-Create a new entity with the given data. Returns the created entity and raises on error.
-
-```ruby
-result = client.Vault.create({
-  "id" => "example_id", # String
-  "destination" => {}, # Hash
-  "operation" => "example_operation", # String
-  "target" => "example_target", # Object
-  "targetType" => "example_targetType", # String
-})
-```
-
-Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `String`, or an IO that responds to `read`. An IO is read in full before the request is sent, so that a retry sends the same bytes.
 
 #### `list(reqmatch = nil, ctrl = nil) -> Array`
 
@@ -664,6 +707,32 @@ Load a single entity matching the given criteria. Returns the entity, whose reco
 
 ```ruby
 result = client.Vault.load({ "id" => "vault_id" })
+```
+
+#### `create(reqdata, ctrl = nil) -> result`
+
+Create a new entity with the given data. Returns the created entity and raises on error.
+
+```ruby
+result = client.Vault.create({
+  "id" => "example_id", # String
+  "operation" => "example_operation", # String
+  "target" => "example_target", # Object
+  "targetType" => "example_targetType", # String
+})
+```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a `String`, or an IO that responds to `read`. An IO is read in full before the request is sent, so that a retry sends the same bytes.
+
+#### `update(reqdata, ctrl = nil) -> result`
+
+Update an existing entity. The data must include the entity `id`. Returns the updated entity and raises on error.
+
+```ruby
+result = client.Vault.update({
+  "id" => "vault_id",
+  # Fields to update
+})
 ```
 
 #### `patch(reqdata, ctrl = nil) -> result`
@@ -683,17 +752,6 @@ Remove the entity matching the given criteria. Returns the entity, marked as del
 
 ```ruby
 result = client.Vault.remove({ "id" => "vault_id" })
-```
-
-#### `update(reqdata, ctrl = nil) -> result`
-
-Update an existing entity. The data must include the entity `id`. Returns the updated entity and raises on error.
-
-```ruby
-result = client.Vault.update({
-  "id" => "vault_id",
-  # Fields to update
-})
 ```
 
 ### Common Methods
@@ -763,10 +821,10 @@ client = ObsidianSDK.new({
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
@@ -777,10 +835,10 @@ a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -858,6 +916,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -886,6 +945,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -917,11 +977,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -999,6 +1059,7 @@ its default unless you name it.
 
 - Wraps the transport: its place in the activation order decides what it
   sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `test`
@@ -1026,10 +1087,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`

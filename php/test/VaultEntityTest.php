@@ -49,7 +49,7 @@ class VaultEntityTest extends TestCase
         $this->assertNotNull($ent);
     }
 
-    // Feature #4: the entity stream(action, ...) method runs the op pipeline
+    // The entity stream(action, ...) method runs the op pipeline
     // and yields result items. With the streaming feature active it yields the
     // feature's incremental output; otherwise it falls back to the materialised
     // list so stream always yields.
@@ -173,6 +173,24 @@ class VaultEntityTest extends TestCase
         $this->assertSame(2, $client->_cost["total"]["attempts"]);
     }
 
+    public function test_validate_list_response(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $opts = ["feature" => ["validate" => ["active" => true, "request" => false, "response" => true]]];
+        $listed = ObsidianSDK::test(['entity' => ['vault' => ['v1' => ['operation' => 'x', 'target' => 'x', 'targetType' => 'x', 'value' => 'x']]]], $opts)->Vault(null)->list(null, null);
+        $this->assertSame(['v1'], array_map(fn($ent) => $ent->data_get()['id'] ?? null, $listed));
+        $err = null;
+        try {
+            ObsidianSDK::test(['entity' => ['vault' => ['v1' => ['operation' => 'x', 'target' => 'x', 'targetType' => 'x', 'value' => 'x', 'content' => 1]]]], $opts)->Vault(null)->list(null, null);
+        } catch (\Throwable $e) {
+            $err = $e;
+        }
+        $this->assertSame('validate_failed', $err->sdk_code ?? null);
+    }
+
     public function test_validate(): void
     {
         $cfg = ObsidianConfig::shared_config();
@@ -189,18 +207,73 @@ class VaultEntityTest extends TestCase
         $this->assertSame('validate_failed', $err->sdk_code ?? null);
     }
 
+    public function test_validate_bare_list(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $client = ObsidianSDK::test(null, ["feature" => ["validate" => ["active" => true]]]);
+        $this->assertIsArray($client->Vault(null)->list(null, null));
+    }
+
     public function test_basic_flow(): void
     {
         $setup = vault_basic_setup(null);
         // Per-op sdk-test-control.json skip.
         $_live = !empty($setup["live"]);
-        foreach (["list", "update", "load", "remove"] as $_op) {
+        foreach (["list", "patch", "load"] as $_op) {
             [$_shouldSkip, $_reason] = Runner::is_control_skipped("entityOp", "vault." . $_op, $_live ? "live" : "unit");
             if ($_shouldSkip) {
                 $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
                 return;
             }
         }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"vault.patch.1","state":"excluded","attempted":false,"reason":"GET-only live run: needs PATCH /vault/{filename}"}' . "\n");
+        $client = $setup["client"];
+        if (!empty($setup["live"])) {
+            $_liveId = empty($setup["synthetic_only"]) ? ($setup["idmap"]["vault01"] ?? null) : null;
+            Runner::live_pace();
+            Runner::live_existing($setup, self::LIVE_STRICT, "vault",
+                fn() => $client->Vault(null)->list([], null), "id", $_liveId);
+        }
+
+        // Bootstrap entity data from existing test data.
+        $vault_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.vault")));
+        $vault_ref01_data = null;
+        if (count($vault_ref01_data_raw) > 0) {
+            $vault_ref01_data = Helpers::to_map($vault_ref01_data_raw[0][1]);
+        }
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // LIST
+        $vault_ref01_ent = $client->Vault(null);
+        $vault_ref01_match = [];
+
+        $vault_ref01_list_result = $vault_ref01_ent->list($vault_ref01_match, null);
+        $this->assertIsArray($vault_ref01_list_result);
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // LOAD
+        $vault_ref01_match_dt0 = [
+            "id" => $vault_ref01_data["id"],
+        ];
+        $vault_ref01_data_dt0_loaded = $vault_ref01_ent->load($vault_ref01_match_dt0, null);
+        $vault_ref01_data_dt0_load_result = Helpers::to_map(is_object($vault_ref01_data_dt0_loaded) && method_exists($vault_ref01_data_dt0_loaded, 'data_get') ? $vault_ref01_data_dt0_loaded->data_get() : $vault_ref01_data_dt0_loaded);
+        $this->assertNotNull($vault_ref01_data_dt0_load_result);
+        if (empty($setup["live"])) {
+            $this->assertTrue(Runner::live_same_id($vault_ref01_data_dt0_load_result["id"] ?? null, $vault_ref01_data["id"]));
+        }
+
+            return;
+        }
+
         if (!empty($setup["live"])) {
             Runner::live_miss(self::LIVE_STRICT, "Live entity test blocked: " . "the flow updates a vault record it did not create");
         }
@@ -214,6 +287,9 @@ class VaultEntityTest extends TestCase
             $vault_ref01_data = Helpers::to_map($vault_ref01_data_raw[0][1]);
         }
 
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LIST
         $vault_ref01_ent = $client->Vault(null);
         $vault_ref01_match = [];
@@ -221,21 +297,29 @@ class VaultEntityTest extends TestCase
         $vault_ref01_list_result = $vault_ref01_ent->list($vault_ref01_match, null);
         $this->assertIsArray($vault_ref01_list_result);
 
-        // UPDATE
-        $vault_ref01_data_up0_up = [
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // PATCH
+        $vault_ref01_data_pt0_up = [
             "id" => $vault_ref01_data["id"],
         ];
 
-        $vault_ref01_markdef_up0_name = "content";
-        $vault_ref01_markdef_up0_value = "Mark01-vault_ref01_" . $setup["now"];
-        $vault_ref01_data_up0_up[$vault_ref01_markdef_up0_name] = $vault_ref01_markdef_up0_value;
+        $vault_ref01_markdef_pt0_name = "content";
+        $vault_ref01_markdef_pt0_value = "Mark01-vault_ref01_" . $setup["now"];
+        $vault_ref01_data_pt0_up[$vault_ref01_markdef_pt0_name] = $vault_ref01_markdef_pt0_value;
 
-        $vault_ref01_resdata_up0_result = $vault_ref01_ent->update($vault_ref01_data_up0_up, null);
-        $vault_ref01_resdata_up0 = Helpers::to_map(is_object($vault_ref01_resdata_up0_result) && method_exists($vault_ref01_resdata_up0_result, 'data_get') ? $vault_ref01_resdata_up0_result->data_get() : $vault_ref01_resdata_up0_result);
-        $this->assertNotNull($vault_ref01_resdata_up0);
-        $this->assertEquals($vault_ref01_resdata_up0["id"], $vault_ref01_data_up0_up["id"]);
-        $this->assertEquals($vault_ref01_resdata_up0[$vault_ref01_markdef_up0_name], $vault_ref01_markdef_up0_value);
+        $vault_ref01_resdata_pt0_result = $vault_ref01_ent->patch($vault_ref01_data_pt0_up, null);
+        $vault_ref01_resdata_pt0 = Helpers::to_map(is_object($vault_ref01_resdata_pt0_result) && method_exists($vault_ref01_resdata_pt0_result, 'data_get') ? $vault_ref01_resdata_pt0_result->data_get() : $vault_ref01_resdata_pt0_result);
+        $this->assertNotNull($vault_ref01_resdata_pt0);
+        if (empty($setup["live"])) {
+            $this->assertTrue(Runner::live_same_id($vault_ref01_resdata_pt0["id"] ?? null, $vault_ref01_data_pt0_up["id"]));
+        }
+        $this->assertEquals($vault_ref01_resdata_pt0[$vault_ref01_markdef_pt0_name], $vault_ref01_markdef_pt0_value);
 
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LOAD
         $vault_ref01_match_dt0 = [
             "id" => $vault_ref01_data["id"],
@@ -243,7 +327,9 @@ class VaultEntityTest extends TestCase
         $vault_ref01_data_dt0_loaded = $vault_ref01_ent->load($vault_ref01_match_dt0, null);
         $vault_ref01_data_dt0_load_result = Helpers::to_map(is_object($vault_ref01_data_dt0_loaded) && method_exists($vault_ref01_data_dt0_loaded, 'data_get') ? $vault_ref01_data_dt0_loaded->data_get() : $vault_ref01_data_dt0_loaded);
         $this->assertNotNull($vault_ref01_data_dt0_load_result);
-        $this->assertEquals($vault_ref01_data_dt0_load_result["id"], $vault_ref01_data["id"]);
+        if (empty($setup["live"])) {
+            $this->assertTrue(Runner::live_same_id($vault_ref01_data_dt0_load_result["id"] ?? null, $vault_ref01_data["id"]));
+        }
 
     }
 }

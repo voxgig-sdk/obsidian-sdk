@@ -19,9 +19,9 @@ module ObsidianUtilities
 
   def self.field_arg?(ctx, name)
     ["header", "cookie", "query"].any? do |kind|
-      defs = ctx.point ? VoxgigStruct.getpath(ctx.point, "args.#{kind}") : nil
+      defs = ctx.point ? ObsidianStruct.getpath(ctx.point, "args.#{kind}") : nil
       defs.is_a?(Array) && defs.any? do |ad|
-        VoxgigStruct.getprop(ad, "name") == name && true == VoxgigStruct.getprop(ad, "field")
+        ObsidianStruct.getprop(ad, "name") == name && true == ObsidianStruct.getprop(ad, "field")
       end
     end
   end
@@ -36,10 +36,10 @@ module ObsidianUtilities
     point = ctx.point
     spec.step = "reqform" if spec
     data = ObsidianUtilities.omit_keys(ctx.reqdata, ObsidianUtilities.routed_arg_names(ctx))
-    transform = ObsidianHelpers.to_map(VoxgigStruct.getprop(point, "transform"))
+    transform = ObsidianHelpers.to_map(ObsidianStruct.getprop(point, "transform"))
     return ObsidianUtilities.strip_action(data) unless transform
-    reqform = VoxgigStruct.getprop(transform, "req")
+    reqform = ObsidianStruct.getprop(transform, "req")
     return ObsidianUtilities.strip_action(data) unless reqform
-    ObsidianUtilities.strip_action(VoxgigStruct.transform({ "reqdata" => data }, reqform))
+    ObsidianUtilities.strip_action(ObsidianStruct.transform({ "reqdata" => data }, reqform))
   }
 end

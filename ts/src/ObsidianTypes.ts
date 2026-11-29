@@ -8,7 +8,7 @@
 export interface Active {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   ifMatch?: string
   operation: string
   rejectIfContentPreexists?: boolean
@@ -36,7 +36,7 @@ export interface ActiveLoadMatch {
 export interface ActiveCreateData {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   ifMatch?: string
   operation: string
   rejectIfContentPreexists?: boolean
@@ -49,17 +49,6 @@ export interface ActiveCreateData {
 }
 
 export interface ActiveUpdateData {
-  content?: string
-  createTargetIfMissing?: boolean
-  destination?: Record<string, any>
-  ifMatch?: string
-  operation?: string
-  rejectIfContentPreexists?: boolean
-  scope?: string
-  target?: any
-  targetType?: string
-  value?: any
-  within?: number
 }
 
 export interface ActivePatchData {
@@ -95,20 +84,6 @@ export interface CommandCreateData {
   name?: string
 }
 
-export interface Entity1 {
-  authenticated?: boolean
-  ok?: string
-  service?: string
-  versions?: Record<string, any>
-}
-
-export interface Entity1LoadMatch {
-  authenticated?: boolean
-  ok?: string
-  service?: string
-  versions?: Record<string, any>
-}
-
 export interface Mcp {
   id?: string
   jsonrpc: string
@@ -117,7 +92,7 @@ export interface Mcp {
 }
 
 export interface McpLoadMatch {
-  id: string
+  id?: string
   jsonrpc?: string
   method?: string
   params?: Record<string, any>
@@ -130,6 +105,12 @@ export interface McpCreateData {
   params?: Record<string, any>
 }
 
+export interface ObsidianLocalRest {
+}
+
+export interface ObsidianLocalRestLoadMatch {
+}
+
 export interface Open {
   id?: string
 }
@@ -139,10 +120,27 @@ export interface OpenCreateData {
   new_leaf?: boolean
 }
 
+export interface Openapi {
+}
+
+export interface OpenapiLoadMatch {
+}
+
 export interface Search {
+  filename: string
+  result: any
+}
+
+export interface SearchListMatch {
+  filename?: string
+  result?: any
 }
 
 export interface SearchCreateData {
+  context_length?: number
+  query: string
+  filename: string
+  result: any
 
   // Selects a custom action instead of the plain create:
   //   'simple'
@@ -152,9 +150,17 @@ export interface SearchCreateData {
 }
 
 export interface System {
+  authenticated?: boolean
+  ok?: string
+  service?: string
+  versions?: Record<string, any>
 }
 
 export interface SystemLoadMatch {
+  authenticated?: boolean
+  ok?: string
+  service?: string
+  versions?: Record<string, any>
 }
 
 export interface Tag {
@@ -170,7 +176,7 @@ export interface TagListMatch {
 export interface Vault {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   files?: any[]
   id?: string
   ifMatch?: string
@@ -185,6 +191,12 @@ export interface Vault {
 
 export interface VaultLoadMatch {
   id: string
+
+  // Selects a custom action instead of the plain load:
+  //   'vault'
+  // The remaining keys are that action's own payload.
+  $action?: string
+  [action: string]: any
 }
 
 export interface VaultListMatch {
@@ -207,7 +219,7 @@ export interface VaultCreateData {
   id: string
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   files?: any[]
   ifMatch?: string
   operation: string
@@ -222,18 +234,6 @@ export interface VaultCreateData {
 
 export interface VaultUpdateData {
   id: string
-  content?: string
-  createTargetIfMissing?: boolean
-  destination?: Record<string, any>
-  files?: any[]
-  ifMatch?: string
-  operation?: string
-  rejectIfContentPreexists?: boolean
-  scope?: string
-  target?: any
-  targetType?: string
-  value?: any
-  within?: number
 }
 
 export interface VaultPatchData {
@@ -241,7 +241,6 @@ export interface VaultPatchData {
   content?: string
   createTargetIfMissing?: boolean
   destination?: Record<string, any>
-  files?: any[]
   ifMatch?: string
   operation?: string
   rejectIfContentPreexists?: boolean

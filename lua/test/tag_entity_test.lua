@@ -46,7 +46,7 @@ describe("TagEntity", function()
     assert.is_not_nil(ent)
   end)
 
-  -- Feature #4: the entity stream(action, ...) method runs the op pipeline and
+  -- The entity stream(action, ...) method runs the op pipeline and
   -- returns an iterator over result items. With the streaming feature active it
   -- yields the feature's incremental output; otherwise it falls back to the
   -- materialised list so stream always yields.
@@ -164,6 +164,9 @@ describe("TagEntity", function()
       tag_ref01_data = helpers.to_map(tag_ref01_data_raw[1][2])
     end
 
+    if setup.live then
+      runner.live_pace()
+    end
     -- LIST
     local tag_ref01_ent = client:Tag(nil)
     local tag_ref01_match = {}

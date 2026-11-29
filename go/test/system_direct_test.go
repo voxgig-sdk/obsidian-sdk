@@ -30,11 +30,14 @@ func TestSystemDirect(t *testing.T) {
 			t.Skip(_reason)
 			return
 		}
+		if setup.live {
+			livePace()
+		}
 		client := setup.client
 
 
 		result, err := client.Direct(map[string]any{
-			"path":   "obsidian-local-rest-api.crt",
+			"path":   "/",
 			"method": "GET",
 			"params": map[string]any{},
 		})
@@ -124,7 +127,7 @@ func systemDirectSetup(mockres any) *systemDirectSetupResult {
 		} {
 			mergedOpts[k] = v
 		}
-		client := sdk.NewObsidianSDK(mergedOpts)
+		client := newClient(mergedOpts)
 
 		idmap := map[string]any{}
 		if entidRaw, ok := env["OBSIDIAN_TEST_SYSTEM_ENTID"]; ok {
@@ -153,7 +156,7 @@ func systemDirectSetup(mockres any) *systemDirectSetupResult {
 		}, nil
 	}
 
-	client := sdk.NewObsidianSDK(map[string]any{
+	client := newClient(map[string]any{
 		"base": "http://localhost:8080",
 		"system": map[string]any{
 			"fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),

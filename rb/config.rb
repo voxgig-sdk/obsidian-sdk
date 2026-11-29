@@ -42,7 +42,7 @@ module ObsidianConfig
             "now" => "`$FUNCTION`",
             "onEntry" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "none",
         },
         "idempotency" => {
@@ -64,7 +64,7 @@ module ObsidianConfig
           "optspec" => {
             "keygen" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "none",
         },
         "metrics" => {
@@ -73,8 +73,9 @@ module ObsidianConfig
           },
           "optspec" => {
             "now" => "`$FUNCTION`",
+            "sink" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "none",
         },
         "paging" => {
@@ -84,6 +85,7 @@ module ObsidianConfig
             "cursorParam" => "cursor",
             "firstVar" => "first",
             "limitParam" => "limit",
+            "next" => "auto",
             "pageParam" => "page",
             "startPage" => 1,
           },
@@ -91,20 +93,20 @@ module ObsidianConfig
             "limit" => "`$NUMBER`",
             "ops" => "`$LIST`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "none",
         },
         "ratelimit" => {
           "options" => {
             "active" => false,
-            "burst" => 5,
             "rate" => 5,
           },
           "optspec" => {
+            "burst" => "`$NUMBER`",
             "now" => "`$FUNCTION`",
             "sleep" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "wrap",
         },
         "retry" => {
@@ -128,7 +130,7 @@ module ObsidianConfig
             "jitter" => "`$BOOLEAN`",
             "sleep" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "wrap",
         },
         "station" => {
@@ -143,7 +145,7 @@ module ObsidianConfig
             "url" => "",
           },
           "optspec" => {},
-          "strict" => false,
+          "strict" => true,
           "transport" => "wrap",
         },
         "test" => {
@@ -154,7 +156,7 @@ module ObsidianConfig
             "entity" => "`$MAP`",
             "net" => "`$MAP`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "base",
         },
         "timeout" => {
@@ -167,7 +169,7 @@ module ObsidianConfig
             "now" => "`$FUNCTION`",
             "setTimer" => "`$FUNCTION`",
           },
-          "strict" => false,
+          "strict" => true,
           "transport" => "wrap",
         },
       },
@@ -186,9 +188,10 @@ module ObsidianConfig
         "entity" => {
           "active" => {},
           "command" => {},
-          "entity1" => {},
           "mcp" => {},
+          "obsidian_local_rest" => {},
           "open" => {},
+          "openapi" => {},
           "search" => {},
           "system" => {},
           "tag" => {},
@@ -214,7 +217,6 @@ module ObsidianConfig
               "name" => "destination",
               "title" => "Destination",
               "type" => "`$OBJECT`",
-              "req" => true,
               "short" => "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
             },
             {
@@ -260,7 +262,7 @@ module ObsidianConfig
               "name" => "value",
               "title" => "Value",
               "type" => "`$ANY`",
-              "short" => "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+              "short" => "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
             },
             {
               "name" => "within",
@@ -717,63 +719,6 @@ module ObsidianConfig
             "ancestors" => [],
           },
         },
-        "entity1" => {
-          "fields" => [
-            {
-              "name" => "authenticated",
-              "title" => "Authenticated",
-              "type" => "`$BOOLEAN`",
-              "short" => "Is your current request authenticated?",
-            },
-            {
-              "name" => "ok",
-              "title" => "Ok",
-              "type" => "`$STRING`",
-              "short" => "'OK'",
-            },
-            {
-              "name" => "service",
-              "title" => "Service",
-              "type" => "`$STRING`",
-              "short" => "'Obsidian Local REST API'",
-            },
-            {
-              "name" => "versions",
-              "title" => "Versions",
-              "type" => "`$OBJECT`",
-            },
-          ],
-          "name" => "entity1",
-          "op" => {
-            "load" => {
-              "input" => "data",
-              "name" => "load",
-              "points" => [
-                {
-                  "kind" => "http",
-                  "method" => "GET",
-                  "orig" => "/",
-                  "segments" => [],
-                  "parts" => [],
-                  "rename" => {},
-                  "transform" => {
-                    "req" => "`reqdata`",
-                    "res" => "`body`",
-                  },
-                  "args" => {},
-                  "select" => {},
-                  "response" => {
-                    "kind" => "json",
-                    "media" => "application/json",
-                  },
-                },
-              ],
-            },
-          },
-          "relations" => {
-            "ancestors" => [],
-          },
-        },
         "mcp" => {
           "fields" => [
             {
@@ -905,6 +850,41 @@ module ObsidianConfig
             "ancestors" => [],
           },
         },
+        "obsidian_local_rest" => {
+          "fields" => [],
+          "name" => "obsidian_local_rest",
+          "op" => {
+            "load" => {
+              "input" => "data",
+              "name" => "load",
+              "points" => [
+                {
+                  "kind" => "http",
+                  "method" => "GET",
+                  "orig" => "/obsidian-local-rest-api.crt",
+                  "segments" => [
+                    {
+                      "lit" => "obsidian-local-rest-api.crt",
+                    },
+                  ],
+                  "parts" => [
+                    "obsidian-local-rest-api.crt",
+                  ],
+                  "rename" => {},
+                  "transform" => {
+                    "req" => "`reqdata`",
+                    "res" => "`body`",
+                  },
+                  "args" => {},
+                  "select" => {},
+                },
+              ],
+            },
+          },
+          "relations" => {
+            "ancestors" => [],
+          },
+        },
         "open" => {
           "fields" => [
             {
@@ -980,8 +960,57 @@ module ObsidianConfig
             "ancestors" => [],
           },
         },
-        "search" => {
+        "openapi" => {
           "fields" => [],
+          "name" => "openapi",
+          "op" => {
+            "load" => {
+              "input" => "data",
+              "name" => "load",
+              "points" => [
+                {
+                  "kind" => "http",
+                  "method" => "GET",
+                  "orig" => "/openapi.yaml",
+                  "segments" => [
+                    {
+                      "lit" => "openapi.yaml",
+                    },
+                  ],
+                  "parts" => [
+                    "openapi.yaml",
+                  ],
+                  "rename" => {},
+                  "transform" => {
+                    "req" => "`reqdata`",
+                    "res" => "`body`",
+                  },
+                  "args" => {},
+                  "select" => {},
+                },
+              ],
+            },
+          },
+          "relations" => {
+            "ancestors" => [],
+          },
+        },
+        "search" => {
+          "fields" => [
+            {
+              "name" => "filename",
+              "title" => "Filename",
+              "type" => "`$STRING`",
+              "req" => true,
+              "short" => "Path to the matching file",
+            },
+            {
+              "name" => "result",
+              "title" => "Result",
+              "type" => "`$ANY`",
+              "req" => true,
+            },
+          ],
           "name" => "search",
           "op" => {
             "create" => {
@@ -1038,6 +1067,12 @@ module ObsidianConfig
                     "media" => "application/json",
                   },
                 },
+              ],
+            },
+            "list" => {
+              "input" => "data",
+              "name" => "list",
+              "points" => [
                 {
                   "kind" => "http",
                   "method" => "POST",
@@ -1074,7 +1109,31 @@ module ObsidianConfig
           },
         },
         "system" => {
-          "fields" => [],
+          "fields" => [
+            {
+              "name" => "authenticated",
+              "title" => "Authenticated",
+              "type" => "`$BOOLEAN`",
+              "short" => "Is your current request authenticated?",
+            },
+            {
+              "name" => "ok",
+              "title" => "Ok",
+              "type" => "`$STRING`",
+              "short" => "'OK'",
+            },
+            {
+              "name" => "service",
+              "title" => "Service",
+              "type" => "`$STRING`",
+              "short" => "'Obsidian Local REST API'",
+            },
+            {
+              "name" => "versions",
+              "title" => "Versions",
+              "type" => "`$OBJECT`",
+            },
+          ],
           "name" => "system",
           "op" => {
             "load" => {
@@ -1084,15 +1143,9 @@ module ObsidianConfig
                 {
                   "kind" => "http",
                   "method" => "GET",
-                  "orig" => "/obsidian-local-rest-api.crt",
-                  "segments" => [
-                    {
-                      "lit" => "obsidian-local-rest-api.crt",
-                    },
-                  ],
-                  "parts" => [
-                    "obsidian-local-rest-api.crt",
-                  ],
+                  "orig" => "/",
+                  "segments" => [],
+                  "parts" => [],
                   "rename" => {},
                   "transform" => {
                     "req" => "`reqdata`",
@@ -1100,26 +1153,10 @@ module ObsidianConfig
                   },
                   "args" => {},
                   "select" => {},
-                },
-                {
-                  "kind" => "http",
-                  "method" => "GET",
-                  "orig" => "/openapi.yaml",
-                  "segments" => [
-                    {
-                      "lit" => "openapi.yaml",
-                    },
-                  ],
-                  "parts" => [
-                    "openapi.yaml",
-                  ],
-                  "rename" => {},
-                  "transform" => {
-                    "req" => "`reqdata`",
-                    "res" => "`body`",
+                  "response" => {
+                    "kind" => "json",
+                    "media" => "application/json",
                   },
-                  "args" => {},
-                  "select" => {},
                 },
               ],
             },
@@ -1198,7 +1235,6 @@ module ObsidianConfig
               "name" => "destination",
               "title" => "Destination",
               "type" => "`$OBJECT`",
-              "req" => true,
               "short" => "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
             },
             {
@@ -1254,7 +1290,7 @@ module ObsidianConfig
               "name" => "value",
               "title" => "Value",
               "type" => "`$ANY`",
-              "short" => "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+              "short" => "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
             },
             {
               "name" => "within",
@@ -1499,6 +1535,7 @@ module ObsidianConfig
                     ],
                   },
                   "select" => {
+                    "$action" => "vault",
                     "exist" => [
                       "id",
                     ],
