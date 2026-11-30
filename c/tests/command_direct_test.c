@@ -28,7 +28,7 @@ static ObsidianSDK* command_direct_setup(voxgig_value* mockres) {
   voxgig_value* opts = cmap(2,
     "base", v_str("http://localhost:8080"),
     "system", cmap(1, "fetch", vfn(command_mock, mockres)));
-  return obsidian_sdk_new(opts);
+  return obsidian_sdk_new(opts, NULL);
 }
 
 int main(void) {
@@ -43,7 +43,7 @@ int main(void) {
     voxgig_value* params = v_map();
     PNError* err = NULL;
     voxgig_value* result = sdk_direct(sdk, cmap(3,
-      "path", v_str("commands"),
+      "path", v_str("commands/"),
       "method", v_str("GET"),
       "params", params), &err);
     CHECK(err == NULL, "list: no error");

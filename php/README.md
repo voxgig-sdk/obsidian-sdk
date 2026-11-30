@@ -4,7 +4,7 @@
 
 The PHP SDK for the Obsidian API — an entity-oriented client using PHP conventions.
 
-The SDK exposes the API as capitalised, semantic **Entities** — for example `$client->Active()` — with named operations (`list`/`load`/`create`/`update`/`remove`/`patch`) instead of raw URL paths and query strings. Working with resources and verbs keeps call sites self-describing and reduces cognitive load.
+The SDK exposes the API as capitalised, semantic **Entities** — for example `$client->Active()` — with named operations (`list`/`load`/`create`/`update`/`patch`/`remove`) instead of raw URL paths and query strings. Working with resources and verbs keeps call sites self-describing and reduces cognitive load.
 
 > Other languages, the CLI, and MCP server live alongside this one — see
 > the [top-level README](../README.md).
@@ -12,15 +12,41 @@ The SDK exposes the API as capitalised, semantic **Entities** — for example `$
 
 ## Install
 This package is not yet published to Packagist. Install it from the
-GitHub release tag (`php/vX.Y.Z`):
+GitHub release tag (`php/vX.Y.Z`, see [Tags](https://github.com/voxgig-sdk/obsidian-sdk/tags)), or
+from a clone as a Composer path repository:
 
-- Releases: [https://github.com/voxgig-sdk/obsidian-sdk/releases](https://github.com/voxgig-sdk/obsidian-sdk/releases)
+```bash
+git clone https://github.com/voxgig-sdk/obsidian-sdk
+composer config repositories.obsidian-sdk path ./obsidian-sdk/php
+composer require voxgig-sdk/obsidian-sdk:@dev
+```
+
+
+### On Windows
+
+The Makefile's `publish` and `test` recipes run Unix shell commands: on Windows, run
+them from Git Bash or WSL. Its other recipes call the toolchain
+directly and run from any shell, and each one names the command it runs.
+
+## Set up with a coding agent
+
+To add this SDK to a project with a coding agent, paste this prompt into
+the agent in that project:
+
+```text
+Add the Local REST API for Obsidian SDK for PHP to this project.
+Install it from the release tag at https://github.com/voxgig-sdk/obsidian-sdk/tags. Its test client is `ObsidianSDK::test()`.
+Write one test that builds the test client, which answers from an
+in-memory mock with no network or credentials, calls one entity
+operation and checks the result. Entity operations return the entity,
+not plain data. Run the test until it passes.
+Then show me how to build the live client with my API key.
+```
 
 
 ## Tutorial: your first API call
 
-This tutorial walks through creating a client, listing entities, and
-loading a specific record.
+This tutorial walks through creating a client and loading a specific record.
 
 ### 1. Create a client
 
@@ -33,7 +59,7 @@ $client = new ObsidianSDK([
 ]);
 ```
 
-### 3. Load an active
+### 2. Load an active
 
 ```php
 try {
@@ -45,19 +71,90 @@ try {
 }
 ```
 
-### 4. Create, update, and remove
+### 3. Create, update, patch, and remove
 
 ```php
 // create() returns the ENTITY — call data_get() for the created Active record.
-$created = $client->Active()->create(["destination" => [], "operation" => "example_operation", "target" => "example_target", "targetType" => "example_targetType"]);
+$created = $client->Active()->create(["operation" => "example_operation", "target" => "example_target", "targetType" => "example_targetType"]);
 
 // Update
-$client->Active()->update(["content" => "example_content", "createTargetIfMissing" => true]);
+$client->Active()->update([]);
+
+// Patch — sends only the fields given
+$client->Active()->patch(["content" => "example_content", "createTargetIfMissing" => true]);
 
 // Remove
 $client->Active()->remove();
 ```
 
+
+## Use with Station
+
+This SDK ships as a [voxgig/station](https://github.com/voxgig/station)
+plugin: bind it to a local `Station` and outbound configuration,
+credentials, and observability move to one place. The feature is
+present but **off by default** — nothing changes until you bind.
+
+### Declarative: `station.json` + `station.sdk()`
+
+Declare an instance in `station.json` at the repo root (committable —
+names and stores, never values):
+
+```json
+{ "station": 1,
+  "profiles": { "default": {
+    "sdk": { "obsidian": { } } } } }
+```
+
+Then get the client where you need it:
+
+1. `station = Station.open()` — reads and validates `station.json`;
+   constructs nothing.
+2. `client = station.sdk('obsidian')` — built on first ask and cached,
+   so the same name returns the same client.
+
+Loading this package does not register it with the station
+library, so register the factory once at startup —
+`Station.provide('obsidian', ...)`, one line — and every other line of
+configuration stays in `station.json`.
+
+A second instance of the same API is one more key — `"obsidian$test"`
+beside `"obsidian"` — and `station.sdk('obsidian$test')` returns it.
+SDK features are configured in the same file too: fleet-wide, per api,
+or per instance. `station.check()` resolves and constructs every
+active instance without sending a request — run it in CI.
+
+### The secret name derives from the instance
+
+The credential comes from [sekreto](https://github.com/voxgig/sekreto)
+under a name derived from the **instance** name — the instance token
+lowercased, plus `.apikey`. The untagged instance `obsidian` derives
+`obsidian.apikey` — by default the `OBSIDIAN_APIKEY` environment
+variable this README already documents, unchanged. A tagged instance
+derives its own: `obsidian$test` → `obsidian_test.apikey` →
+`OBSIDIAN_TEST_APIKEY` — each instance is a separate credentialed use
+of the API, and its env var is derivable from the name you chose. To
+pin a name instead, set `secret` on the instance block, or at the
+api level for several instances sharing one key. Point a profile at a
+vault later and application code does not change; sekreto's own
+documentation covers the stores. The key stays out of `options()` and
+`prepare()` output; `station.tap(...)` shows live traffic.
+
+### Imperative: `connect()` — the retrofit path
+
+Bind by passing the SDK class to the station:
+
+1. `station = Station.open()` — profile, env, and proxy all defaulted.
+2. `client = station.connect(ObsidianSDK)` — replaces direct
+   construction; `connect(ObsidianSDK, { as: 'test' })` binds
+   a second, tagged instance.
+
+With no `station.json` at all this runs solo with everything
+defaulted — the two-line form is how an existing application starts.
+
+Station failures surface through this SDK's own error path
+(`err.code`, `station_*`); the codes are catalogued in
+[station error codes](https://github.com/voxgig/sdkgen/blob/main/docs/reference/station-errors.md).
 
 ## Error handling
 
@@ -66,7 +163,7 @@ Entity operations throw a `\Throwable` on failure, so wrap them in
 
 ```php
 try {
-    $commands = $client->Command()->list();
+    $search_list = $client->Search()->list();
 } catch (\Throwable $err) {
     echo "Error: " . $err->getMessage();
 }
@@ -78,9 +175,9 @@ try {
 
 ```php
 $result = $client->direct([
-    "path" => "/api/resource/{id}",
-    "method" => "GET",
-    "params" => ["id" => "example_id"],
+    "path" => "/commands/{commandId}/",
+    "method" => "POST",
+    "params" => ["commandId" => "example_id"],
 ]);
 
 if (! $result["ok"]) {
@@ -100,9 +197,9 @@ For endpoints not covered by entity methods:
 // direct() is the raw-HTTP escape hatch: it returns a result array
 // (it does not throw). Branch on $result["ok"].
 $result = $client->direct([
-    "path" => "/api/resource/{id}",
-    "method" => "GET",
-    "params" => ["id" => "example"],
+    "path" => "/commands/{commandId}/",
+    "method" => "POST",
+    "params" => ["commandId" => "example"],
 ]);
 
 if ($result["ok"]) {
@@ -121,9 +218,9 @@ if ($result["ok"]) {
 ```php
 // prepare() throws on error and returns the fetch definition.
 $fetchdef = $client->prepare([
-    "path" => "/api/resource/{id}",
-    "method" => "DELETE",
-    "params" => ["id" => "example"],
+    "path" => "/commands/{commandId}/",
+    "method" => "POST",
+    "params" => ["commandId" => "example"],
 ]);
 
 echo $fetchdef["url"];
@@ -181,6 +278,11 @@ OBSIDIAN_TEST_LIVE=TRUE
 OBSIDIAN_APIKEY=<your-key>
 ```
 
+`OBSIDIAN_SERVER_HOST`, `OBSIDIAN_SERVER_PORT`, when set, replace their server variables' defaults.
+Each entity's tests also read `OBSIDIAN_TEST_<ENTITY>_ENTID`, with the
+entity's name in capitals: a JSON object of the ids of existing records, for
+the tests that do not create their own.
+
 Then run:
 
 ```bash
@@ -201,13 +303,16 @@ Creates a new SDK client.
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `server` | `array` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `apikey` | `string` | API key for authentication. |
 | `base` | `string` | Base URL of the API server. |
 | `prefix` | `string` | URL path prefix prepended to all requests. |
 | `suffix` | `string` | URL path suffix appended to all requests. |
+| `headers` | `array` | Headers sent with every request. |
 | `feature` | `array` | Feature activation flags. |
-| `extend` | `array` | Additional Feature instances to load. |
-| `system` | `array` | System overrides (e.g. custom `fetch` callable). |
+| `extend` | `array` | Additional feature instances to load. |
+| `system` | `array` | System overrides, such as a custom fetch function. |
+| `tls` | `array` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 ### test
 
@@ -227,9 +332,10 @@ Creates a test-mode client with mock transport. Both arguments may be `null`.
 | `direct` | `(array $fetchargs): array` | Build and send an HTTP request. |
 | `Active` | `($data): ActiveEntity` | Create an Active entity instance. |
 | `Command` | `($data): CommandEntity` | Create a Command entity instance. |
-| `Entity1` | `($data): Entity1Entity` | Create an Entity1 entity instance. |
 | `Mcp` | `($data): McpEntity` | Create a Mcp entity instance. |
+| `ObsidianLocalRest` | `($data): ObsidianLocalRestEntity` | Create an ObsidianLocalRest entity instance. |
 | `Open` | `($data): OpenEntity` | Create an Open entity instance. |
+| `Openapi` | `($data): OpenapiEntity` | Create an Openapi entity instance. |
 | `Search` | `($data): SearchEntity` | Create a Search entity instance. |
 | `System` | `($data): SystemEntity` | Create a System entity instance. |
 | `Tag` | `($data): TagEntity` | Create a Tag entity instance. |
@@ -237,15 +343,16 @@ Creates a test-mode client with mock transport. Both arguments may be `null`.
 
 ### Entity interface
 
-All entities share the same interface.
+Each entity has only the operations its model declares; see its section below.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `load` | `($reqmatch, $ctrl): array` | Load a single entity by match criteria. |
-| `list` | `(?array $reqmatch = null, $ctrl): array` | List entities matching the criteria (call with no argument to list all). |
-| `create` | `($reqdata, $ctrl): array` | Create a new entity. |
-| `update` | `($reqdata, $ctrl): array` | Update an existing entity. |
-| `remove` | `($reqmatch, $ctrl): array` | Remove an entity. |
+| `load` | `($reqmatch, $ctrl): mixed` | Load a single entity by match criteria, and return it. |
+| `list` | `(?array $reqmatch = null, $ctrl): mixed` | List entities matching the criteria (call with no argument to list all), one per record. |
+| `create` | `($reqdata, $ctrl): mixed` | Create a new entity, and return it. |
+| `update` | `($reqdata, $ctrl): mixed` | Update an existing entity, and return it. |
+| `patch` | `($reqdata, $ctrl): mixed` | Change part of an existing entity, and return it. |
+| `remove` | `($reqmatch, $ctrl): mixed` | Remove an entity, and return it marked as deleted. |
 | `data_get` | `(): array` | Get entity data. |
 | `data_set` | `($data): void` | Set entity data. |
 | `match_get` | `(): array` | Get entity match criteria. |
@@ -255,9 +362,9 @@ All entities share the same interface.
 
 ### Result shape
 
-Entity operations return the ENTITY (call data_get() for the record) (an `array` for single-entity
-ops, a `list` for `list`) and throw on error. Wrap calls in
-`try`/`catch` to handle failures.
+Entity operations return the entity, and `list` an `array` of entities, one
+per record; an entity's `data_get()` reads its record (an `array`). They
+throw on error, so wrap calls in `try`/`catch` to handle failures.
 
 The `direct()` escape hatch never throws — it returns a result `array`
 you branch on via `$result["ok"]`:
@@ -286,10 +393,10 @@ On error, `ok` is `false` and `$err` contains the error value.
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, Load, Patch, Remove, Update.
+Operations: load, create, update, patch, remove.
 
 API path: `/active/`
 
@@ -300,20 +407,9 @@ API path: `/active/`
 | `id` |  |
 | `name` |  |
 
-Operations: Create, List.
+Operations: list, create.
 
-API path: `/commands/{commandId}/`
-
-#### Entity1
-
-| Field | Description |
-| --- | --- |
-| `obsidian` | Obsidian plugin API version |
-| `self` | Plugin version. |
-
-Operations: Load.
-
-API path: `/`
+API path: `/commands/`
 
 #### Mcp
 
@@ -324,9 +420,16 @@ API path: `/`
 | `method` | MCP method to invoke. |
 | `params` | Method-specific parameters. |
 
-Operations: Create, Load.
+Operations: load, create.
 
 API path: `/mcp/`
+
+#### ObsidianLocalRest
+
+
+Operations: load.
+
+API path: `/obsidian-local-rest-api.crt`
 
 #### Open
 
@@ -334,27 +437,40 @@ API path: `/mcp/`
 | --- | --- |
 | `id` |  |
 
-Operations: Create.
+Operations: create.
 
 API path: `/open/{filename}`
+
+#### Openapi
+
+
+Operations: load.
+
+API path: `/openapi.yaml`
 
 #### Search
 
 | Field | Description |
 | --- | --- |
+| `filename` | Path to the matching file |
+| `result` |  |
 
-Operations: Create.
+Operations: list.
 
-API path: `/search/simple/`
+API path: `/search/`
 
 #### System
 
 | Field | Description |
 | --- | --- |
+| `authenticated` | Is your current request authenticated? |
+| `ok` | 'OK' |
+| `service` | 'Obsidian Local REST API' |
+| `versions` |  |
 
-Operations: Load.
+Operations: load.
 
-API path: `/obsidian-local-rest-api.crt`
+API path: `/`
 
 #### Tag
 
@@ -363,7 +479,7 @@ API path: `/obsidian-local-rest-api.crt`
 | `count` | Number of times this tag is used across the vault. |
 | `name` | Tag name without the leading `#`. |
 
-Operations: List.
+Operations: list.
 
 API path: `/tags/`
 
@@ -382,12 +498,12 @@ API path: `/tags/`
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, List, Load, Patch, Remove, Update.
+Operations: list, load, create, update, patch, remove.
 
-API path: `/vault/{filename}`
+API path: `/vault/`
 
 
 
@@ -402,10 +518,11 @@ Create an instance: `$active = $client->Active();`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
-| `remove(match)` | Remove the matching entity. |
+| `create(data)` | Create a new entity with the given data. |
 | `update(data)` | Update an existing entity. |
+| `patch(data)` | Change part of an existing entity. |
+| `remove(match)` | Remove the matching entity. |
 
 #### Fields
 
@@ -420,7 +537,7 @@ Create an instance: `$active = $client->Active();`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `mixed` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `mixed` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `mixed` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -434,10 +551,9 @@ $active = $client->Active()->load();
 
 ```php
 $active = $client->Active()->create([
-    "destination" => null, // array
-    "operation" => null, // string
-    "target" => null, // mixed
-    "targetType" => null, // string
+    "operation" => "example_operation", // string
+    "target" => "example_target", // mixed
+    "targetType" => "example_targetType", // string
 ]);
 ```
 
@@ -450,8 +566,8 @@ Create an instance: `$command = $client->Command();`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list(match)` | List entities matching the criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -463,41 +579,16 @@ Create an instance: `$command = $client->Command();`
 #### Example: List
 
 ```php
-// list() returns an array of Command records (throws on error).
-$commands = $client->Command()->list();
+// list() returns an array of Command entities, one per record (throws on error).
+$command_list = $client->Command()->list();
 ```
 
 #### Example: Create
 
 ```php
 $command = $client->Command()->create([
-    "id" => null, // string
+    "id" => "example_id", // string
 ]);
-```
-
-
-### Entity1
-
-Create an instance: `$entity1 = $client->Entity1();`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `load(match)` | Load a single entity by match criteria. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `obsidian` | `string` | Obsidian plugin API version |
-| `self` | `string` | Plugin version. |
-
-#### Example: Load
-
-```php
-// load() returns the ENTITY — call data_get() for the Entity1 record (throws on error).
-$entity1 = $client->Entity1()->load();
 ```
 
 
@@ -509,8 +600,8 @@ Create an instance: `$mcp = $client->Mcp();`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -532,9 +623,27 @@ $mcp = $client->Mcp()->load(["id" => "mcp_id"]);
 
 ```php
 $mcp = $client->Mcp()->create([
-    "jsonrpc" => null, // string
-    "method" => null, // string
+    "jsonrpc" => "example_jsonrpc", // string
+    "method" => "example_method", // string
 ]);
+```
+
+
+### ObsidianLocalRest
+
+Create an instance: `$obsidian_local_rest = $client->ObsidianLocalRest();`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```php
+// load() returns the ENTITY — call data_get() for the ObsidianLocalRest record (throws on error).
+$obsidian_local_rest = $client->ObsidianLocalRest()->load();
 ```
 
 
@@ -558,8 +667,26 @@ Create an instance: `$open = $client->Open();`
 
 ```php
 $open = $client->Open()->create([
-    "id" => null, // string
+    "id" => "example_id", // string
 ]);
+```
+
+
+### Openapi
+
+Create an instance: `$openapi = $client->Openapi();`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```php
+// load() returns the ENTITY — call data_get() for the Openapi record (throws on error).
+$openapi = $client->Openapi()->load();
 ```
 
 
@@ -571,13 +698,20 @@ Create an instance: `$search = $client->Search();`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
+| `list(match)` | List entities matching the criteria. |
 
-#### Example: Create
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filename` | `string` | Path to the matching file |
+| `result` | `mixed` |  |
+
+#### Example: List
 
 ```php
-$search = $client->Search()->create([
-]);
+// list() returns an array of Search entities, one per record (throws on error).
+$search_list = $client->Search()->list();
 ```
 
 
@@ -590,6 +724,15 @@ Create an instance: `$system = $client->System();`
 | Method | Description |
 | --- | --- |
 | `load(match)` | Load a single entity by match criteria. |
+
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `authenticated` | `bool` | Is your current request authenticated? |
+| `ok` | `string` | 'OK' |
+| `service` | `string` | 'Obsidian Local REST API' |
+| `versions` | `array` |  |
 
 #### Example: Load
 
@@ -619,8 +762,8 @@ Create an instance: `$tag = $client->Tag();`
 #### Example: List
 
 ```php
-// list() returns an array of Tag records (throws on error).
-$tags = $client->Tag()->list();
+// list() returns an array of Tag entities, one per record (throws on error).
+$tag_list = $client->Tag()->list();
 ```
 
 
@@ -632,11 +775,12 @@ Create an instance: `$vault = $client->Vault();`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list(match)` | List entities matching the criteria. |
 | `load(match)` | Load a single entity by match criteria. |
-| `remove(match)` | Remove the matching entity. |
+| `create(data)` | Create a new entity with the given data. |
 | `update(data)` | Update an existing entity. |
+| `patch(data)` | Change part of an existing entity. |
+| `remove(match)` | Remove the matching entity. |
 
 #### Fields
 
@@ -653,7 +797,7 @@ Create an instance: `$vault = $client->Vault();`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `mixed` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `mixed` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `mixed` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -666,30 +810,28 @@ $vault = $client->Vault()->load(["id" => "vault_id"]);
 #### Example: List
 
 ```php
-// list() returns an array of Vault records (throws on error).
-$vaults = $client->Vault()->list();
+// list() returns an array of Vault entities, one per record (throws on error).
+$vault_list = $client->Vault()->list();
 ```
 
 #### Example: Create
 
 ```php
 $vault = $client->Vault()->create([
-    "id" => null, // string
-    "destination" => null, // array
-    "operation" => null, // string
-    "target" => null, // mixed
-    "targetType" => null, // string
+    "id" => "example_id", // string
+    "operation" => "example_operation", // string
+    "target" => "example_target", // mixed
+    "targetType" => "example_targetType", // string
 ]);
 ```
 
 ## Features
 
-This SDK ships 8 optional features. Each is **inactive until you
-switch it on**, so an SDK you have not configured behaves exactly as if none of
-them existed — no retries, no cache, no logging, no measurable overhead.
+This SDK ships 9 optional features.
+Each is **inactive until you switch it on**, so an SDK you have not
+configured behaves exactly as if none of them existed, with no measurable overhead.
 
-Activate a feature by name in the client options, alongside the options shown
-above:
+Activate a feature by name in the `feature` client option:
 
 | Feature | What it does |
 |---|---|
@@ -699,10 +841,11 @@ above:
 | [`paging`](#paging) | Paging |
 | [`ratelimit`](#ratelimit) | Rate limiting |
 | [`retry`](#retry) | Retry |
+| [`station`](#station) | Station control surface binding for outbound integrations |
 | [`test`](#test) | Test transport |
 | [`timeout`](#timeout) | Timeout |
 
-> **Order matters for `ratelimit`, `retry`, `timeout`.** These wrap the
+> **Order matters for `ratelimit`, `retry`, `station`, `timeout`.** These wrap the
 > transport, so each one wraps whatever is already installed: the order you
 > activate them in IS the nesting order. Activating them as an ordered list
 > rather than a map is what fixes that order.
@@ -717,6 +860,11 @@ Debug capture.
 | `max` | `100` |
 | `redact` | `['authorization', 'cookie', 'set-cookie', 'api-key', 'apikey', 'x-api-key', 'idempotency-key']` |
 
+| Option | Type |
+|---|---|
+| `now` | function |
+| `onEntry` | function |
+
 Set `feature.debug.active` to enable it, then override any of the options above.
 
 ### idempotency
@@ -730,6 +878,10 @@ Idempotency.
 | `methods` | `['POST', 'PUT', 'PATCH', 'DELETE']` |
 | `ops` | `['create', 'update', 'remove']` |
 
+| Option | Type |
+|---|---|
+| `keygen` | function |
+
 Set `feature.idempotency.active` to enable it, then override any of the options above.
 
 ### metrics
@@ -739,6 +891,11 @@ Metrics.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `now` | function |
+| `sink` | function |
 
 Set `feature.metrics.active` to enable it, then override any of the options above.
 
@@ -753,8 +910,14 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
+
+| Option | Type |
+|---|---|
+| `limit` | number |
+| `ops` | list |
 
 Set `feature.paging.active` to enable it, then override any of the options above.
 
@@ -765,8 +928,13 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
+
+| Option | Type |
+|---|---|
+| `burst` | number |
+| `now` | function |
+| `sleep` | function |
 
 Set `feature.ratelimit.active` to enable it, then override any of the options above.
 
@@ -787,9 +955,41 @@ Retry.
 | `retries` | `2` |
 | `statuses` | `[408, 425, 429, 500, 502, 503, 504]` |
 
+| Option | Type |
+|---|---|
+| `jitter` | boolean |
+| `sleep` | function |
+
 Set `feature.retry.active` to enable it, then override any of the options above.
 
 `retry` wraps the transport, so its position among the other
+transport features decides what it sees. A feature activated later wraps one
+activated earlier.
+
+### station
+
+Station control surface binding for outbound integrations.
+
+| Option | Default |
+|---|---|
+| `active` | `false` |
+| `capture` | `'meta'` |
+| `fromEnv` | `true` |
+| `instance` | `''` |
+| `profile` | `''` |
+| `register` | `true` |
+| `secret` | `''` |
+| `url` | `''` |
+
+| Option | Type |
+|---|---|
+| `as` | string |
+| `calleropts` | map |
+| `station` | any |
+
+Set `feature.station.active` to enable it, then override any of the options above.
+
+`station` wraps the transport, so its position among the other
 transport features decides what it sees. A feature activated later wraps one
 activated earlier.
 
@@ -800,6 +1000,11 @@ Test transport.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `entity` | map |
+| `net` | map |
 
 Set `feature.test.active` to enable it, then override any of the options above.
 
@@ -812,6 +1017,12 @@ Timeout.
 | `active` | `false` |
 | `ms` | `30000` |
 
+| Option | Type |
+|---|---|
+| `clearTimer` | function |
+| `now` | function |
+| `setTimer` | function |
+
 Set `feature.timeout.active` to enable it, then override any of the options above.
 
 `timeout` wraps the transport, so its position among the other
@@ -821,7 +1032,7 @@ activated earlier.
 
 ## Open types
 
-2 fields are carried as open values rather than typed structures.
+3 fields are carried as open values rather than typed structures.
 This follows from the API definition, not from a gap in this SDK: the
 definition describes them with untagged unions —
 `oneOf`/`anyOf` branches with no `discriminator` — so it never states which
@@ -831,12 +1042,14 @@ guarantee.
 
 | Entity | Field | Variants | Nesting |
 | --- | --- | --- | --- |
+| `search` | `result` | 5 | 0 levels |
 | `active` | `destination` | 3 | 2 levels |
 | `vault` | `destination` | 3 | 2 levels |
 
 These values round-trip unchanged — read them, modify them, send them back. If
 the API adds a `discriminator` to the definition, regenerating will type them.
-Every other field is typed normally.
+A field with two variants is an open value here too; every other field is
+typed normally.
 
 ## Advanced
 
@@ -853,16 +1066,12 @@ feature hook before executing:
 PrePoint → PreSpec → PreRequest → PreResponse → PreResult → PreDone
 ```
 
-- **PrePoint**: Resolves which API endpoint to call based on the
-  operation name and entity configuration.
-- **PreSpec**: Builds the HTTP spec — URL, method, headers, body —
-  from the resolved point and the caller's parameters.
-- **PreRequest**: Sends the HTTP request. Features can intercept here
-  to replace the transport (as TestFeature does with mocks).
+- **PrePoint**: Resolves which API endpoint to call based on the operation name and entity configuration.
+- **PreSpec**: Builds the HTTP spec — URL, method, headers, body — from the resolved point and the caller's parameters.
+- **PreRequest**: Sends the HTTP request. Features can intercept here to replace the transport.
 - **PreResponse**: Parses the raw HTTP response.
 - **PreResult**: Extracts the business data from the parsed response.
-- **PreDone**: Final stage before returning to the caller. Entity
-  state (match, data) is updated here.
+- **PreDone**: Final stage before returning to the caller. Entity state (match, data) is updated here.
 
 If any stage errors, the pipeline short-circuits and the error surfaces
 to the caller — see [Error handling](#error-handling) for how that looks
@@ -882,6 +1091,7 @@ The SDK ships with built-in features:
 - **PagingFeature**: Paging
 - **RatelimitFeature**: Rate limiting
 - **RetryFeature**: Retry
+- **StationFeature**: Station control surface binding for outbound integrations
 - **TestFeature**: Test transport
 - **TimeoutFeature**: Timeout
 
@@ -892,8 +1102,10 @@ were added, so later features can override earlier ones.
 
 The PHP SDK uses plain PHP associative arrays throughout rather than typed
 objects. This mirrors the dynamic nature of the API and keeps the
-SDK flexible — no code generation is needed when the API schema
-changes.
+SDK flexible: code that works with the arrays needs no regeneration
+when the API schema changes. The typed models in
+`types/ObsidianTypes.php` follow the schema only when the
+SDK is regenerated.
 
 Use `Helpers::to_map()` to safely validate that a value is an array.
 
@@ -907,7 +1119,7 @@ php/
 ├── features.php                   -- Feature factory
 ├── core/                          -- Core types and context
 ├── entity/                        -- Entity implementations
-├── feature/                       -- Built-in features (Base, Test, Log)
+├── feature/                       -- Feature implementations
 ├── utility/                       -- Utility functions and struct library
 └── test/                          -- Test suites
 ```
@@ -922,11 +1134,11 @@ Entity instances are stateful. After a successful `list`, the entity
 stores the returned data and match criteria internally.
 
 ```php
-$command = $client->Command();
-$command->list();
+$search = $client->Search();
+$search->list();
 
-// $command->data_get() now returns the command data from the last list
-// $command->match_get() returns the last match criteria
+// $search->data_get() now returns the search data from the last list
+// $search->match_get() returns the last match criteria
 ```
 
 Call `make()` to create a fresh instance with the same configuration
@@ -935,7 +1147,8 @@ but no stored state.
 ### Direct vs entity access
 
 The entity interface handles URL construction, parameter placement,
-and response parsing automatically. Use it for standard CRUD operations.
+and response parsing automatically. Use it for the operations each
+entity declares.
 
 `direct()` gives full control over the HTTP request. Use it for
 non-standard endpoints, bulk operations, or any path not modelled as

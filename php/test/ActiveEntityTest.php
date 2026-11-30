@@ -11,6 +11,12 @@ use Voxgig\Struct\Struct as Vs;
 
 class ActiveEntityTest extends TestCase
 {
+    // main.kit.test.live.strict is true (the default is true): a live
+    // request that fails, or a live test missing an input it needs,
+    // fails the test.
+    // An account with no record for a test to read skips it either way.
+    private const LIVE_STRICT = true;
+
     public function test_create_instance(): void
     {
         $testsdk = ObsidianSDK::test(null, null);
@@ -18,53 +24,92 @@ class ActiveEntityTest extends TestCase
         $this->assertNotNull($ent);
     }
 
+    public function test_validate(): void
+    {
+        $cfg = ObsidianConfig::shared_config();
+        if (!isset($cfg["feature"]["validate"])) {
+            $this->markTestSkipped('feature not present in this SDK: validate');
+        }
+        $client = ObsidianSDK::test(null, ["feature" => ["validate" => ["active" => true]]]);
+        $err = null;
+        try {
+            $client->Active(null)->load(["content" => 1], null);
+        } catch (\Throwable $e) {
+            $err = $e;
+        }
+        $this->assertSame('validate_failed', $err->sdk_code ?? null);
+    }
+
     public function test_basic_flow(): void
     {
         $setup = active_basic_setup(null);
         // Per-op sdk-test-control.json skip.
         $_live = !empty($setup["live"]);
-        foreach (["create", "update", "load", "remove"] as $_op) {
+        foreach (["patch", "load"] as $_op) {
             [$_shouldSkip, $_reason] = Runner::is_control_skipped("entityOp", "active." . $_op, $_live ? "live" : "unit");
             if ($_shouldSkip) {
                 $this->markTestSkipped($_reason ?? "skipped via sdk-test-control.json");
                 return;
             }
         }
-        // The basic flow consumes synthetic IDs from the fixture. In live mode
-        // without an *_ENTID env override, those IDs hit the live API and 4xx.
-        if (!empty($setup["synthetic_only"])) {
-            $this->markTestSkipped("live entity test uses synthetic IDs from fixture — set OBSIDIAN_TEST_ACTIVE_ENTID JSON to run live");
-            return;
-        }
+        if (!empty($setup["live"]) && getenv('VOXGIG_GETONLY_GUARD') === "TRUE") {
+            fwrite(STDOUT, 'LIVE STEP {"id":"active.patch.0","state":"excluded","attempted":false,"reason":"GET-only live run: needs PATCH /active/"}' . "\n");
         $client = $setup["client"];
 
-        // CREATE
-        $active_ref01_ent = $client->Active(null);
-        $active_ref01_data = Helpers::to_map(Vs::getprop(
-            Vs::getpath($setup["data"], "new.active"), "active_ref01"));
+        // Bootstrap entity data from existing test data.
+        $active_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.active")));
+        $active_ref01_data = null;
+        if (count($active_ref01_data_raw) > 0) {
+            $active_ref01_data = Helpers::to_map($active_ref01_data_raw[0][1]);
+        }
 
-        $active_ref01_data_result = $active_ref01_ent->create($active_ref01_data, null);
-        $active_ref01_data = Helpers::to_map(is_object($active_ref01_data_result) && method_exists($active_ref01_data_result, 'data_get') ? $active_ref01_data_result->data_get() : $active_ref01_data_result);
-        $this->assertNotNull($active_ref01_data);
-
-        // UPDATE
-        $active_ref01_data_up0_up = [
-        ];
-
-        $active_ref01_markdef_up0_name = "content";
-        $active_ref01_markdef_up0_value = "Mark01-active_ref01_" . $setup["now"];
-        $active_ref01_data_up0_up[$active_ref01_markdef_up0_name] = $active_ref01_markdef_up0_value;
-
-        $active_ref01_resdata_up0_result = $active_ref01_ent->update($active_ref01_data_up0_up, null);
-        $active_ref01_resdata_up0 = Helpers::to_map(is_object($active_ref01_resdata_up0_result) && method_exists($active_ref01_resdata_up0_result, 'data_get') ? $active_ref01_resdata_up0_result->data_get() : $active_ref01_resdata_up0_result);
-        $this->assertNotNull($active_ref01_resdata_up0);
-        $this->assertEquals($active_ref01_resdata_up0[$active_ref01_markdef_up0_name], $active_ref01_markdef_up0_value);
-
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
         // LOAD
+        $active_ref01_ent = $client->Active(null);
         $active_ref01_match_dt0 = [];
         $active_ref01_data_dt0_loaded = $active_ref01_ent->load($active_ref01_match_dt0, null);
         $this->assertNotNull($active_ref01_data_dt0_loaded);
 
+            return;
+        }
+
+        $client = $setup["client"];
+
+        // Bootstrap entity data from existing test data.
+        $active_ref01_data_raw = Vs::items(Helpers::to_map(
+            Vs::getpath($setup["data"], "existing.active")));
+        $active_ref01_data = null;
+        if (count($active_ref01_data_raw) > 0) {
+            $active_ref01_data = Helpers::to_map($active_ref01_data_raw[0][1]);
+        }
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // PATCH
+        $active_ref01_ent = $client->Active(null);
+        $active_ref01_data_pt0_up = [
+        ];
+
+        $active_ref01_markdef_pt0_name = "content";
+        $active_ref01_markdef_pt0_value = "Mark01-active_ref01_" . $setup["now"];
+        $active_ref01_data_pt0_up[$active_ref01_markdef_pt0_name] = $active_ref01_markdef_pt0_value;
+
+        $active_ref01_resdata_pt0_result = $active_ref01_ent->patch($active_ref01_data_pt0_up, null);
+        $active_ref01_resdata_pt0 = Helpers::to_map(is_object($active_ref01_resdata_pt0_result) && method_exists($active_ref01_resdata_pt0_result, 'data_get') ? $active_ref01_resdata_pt0_result->data_get() : $active_ref01_resdata_pt0_result);
+        $this->assertNotNull($active_ref01_resdata_pt0);
+        $this->assertEquals($active_ref01_resdata_pt0[$active_ref01_markdef_pt0_name], $active_ref01_markdef_pt0_value);
+
+        if (!empty($setup["live"])) {
+            Runner::live_pace();
+        }
+        // LOAD
+        $active_ref01_match_dt0 = [];
+        $active_ref01_data_dt0_loaded = $active_ref01_ent->load($active_ref01_match_dt0, null);
+        $this->assertNotNull($active_ref01_data_dt0_loaded);
 
     }
 }
@@ -88,9 +133,8 @@ function active_basic_setup($extra)
         $idmap[$k] = strtoupper($k);
     }
 
-    // Detect ENTID env override before envOverride consumes it. When live
-    // mode is on without a real override, the basic test runs against synthetic
-    // IDs from the fixture and 4xx's. Surface this so the test can skip.
+    // Whether *_ENTID supplied the idmap, read before env_override consumes
+    // it: without it, the ids a live flow binds are the fixture's synthetic ones.
     $entid_env_raw = getenv("OBSIDIAN_TEST_ACTIVE_ENTID");
     $idmap_overridden = $entid_env_raw !== false && str_starts_with(trim($entid_env_raw), "{");
 

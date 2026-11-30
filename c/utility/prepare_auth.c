@@ -7,29 +7,84 @@
 #include "sdk.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CRED_NAME "authorization"
 #define OPTION_APIKEY "apikey"
 #define NOT_FOUND "__NOTFOUND__"
 
-Spec* prepare_auth_util(Context* ctx, PNError** err) {
-  *err = NULL;
-  Spec* spec = ctx->spec;
-  if (!spec) {
-    *err = context_make_error(ctx, "auth_no_spec", "Expected context spec property to be defined.");
-    return NULL;
+// The client's auth.name option, when set, replaces the name the API
+// declares. A run-time name is lower-cased into *owned, which the caller
+// frees; NULL when that copy cannot be allocated.
+static const char* auth_name(voxgig_value* options, char** owned) {
+  *owned = NULL;
+  voxgig_value* v = getpath2(options, "auth", "name");
+  const char* name = voxgig_is_string(v) ? voxgig_as_string(v) : NULL;
+  if (NULL == name || '\0' == name[0]) return CRED_NAME;
+  size_t n = strlen(name);
+  char* lower = (char*)malloc(n + 1);
+  if (NULL == lower) return NULL;
+  // ASCII rules, as a field name is ASCII: tolower follows the C locale.
+  for (size_t i = 0; i <= n; i++) {
+    char c = name[i];
+    lower[i] = ('A' <= c && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
   }
+  *owned = lower;
+  return lower;
+}
 
-  voxgig_value* headers = spec->headers;
-  voxgig_value* options = ctx->client ? sdk_options_map(ctx->client) : ctx->options;
+// a, sep and b joined, in a buffer allocated to fit; NULL when it cannot be.
+static char* auth_join(const char* a, const char* sep, const char* b) {
+  size_t n = strlen(a) + strlen(sep) + strlen(b) + 1;
+  char* out = (char*)malloc(n);
+  if (NULL != out) snprintf(out, n, "%s%s%s", a, sep, b);
+  return out;
+}
 
-  voxgig_value* auth = getp(options, "auth");
-  if (v_is_noval(auth) || v_is_null(auth)) {
+static bool ascii_same(const char* a, const char* b) {
+  for (; *a && *b; a++, b++) {
+    char x = ('A' <= *a && *a <= 'Z') ? (char)(*a - 'A' + 'a') : *a;
+    char y = ('A' <= *b && *b <= 'Z') ? (char)(*b - 'A' + 'a') : *b;
+    if (x != y) return false;
+  }
+  return *a == *b;
+}
+
+// A call passing the credential header as an argument its operation
+// declares sends that value, under the declared or the run-time name.
+static bool own_header(Context* ctx, voxgig_value* options) {
+  voxgig_value* rt = getpath2(options, "auth", "name");
+  const char* runtime = voxgig_is_string(rt) && '\0' != voxgig_as_string(rt)[0]
+    ? voxgig_as_string(rt) : NULL;
+  voxgig_value* hargs = call_args(ctx, "header");
+  voxgig_list* hl = voxgig_as_list(hargs);
+  bool own = false;
+  for (size_t i = 0; i < hl->len; i++) {
+    voxgig_list* arg = voxgig_as_list(hl->items[i]);
+    voxgig_value* val = arg->items[2];
+    if (v_is_noval(val) || v_is_null(val)) continue;
+    const char* wire = voxgig_as_string(arg->items[1]);
+    if (!ascii_same(wire, CRED_NAME) && (NULL == runtime || !ascii_same(wire, runtime))) continue;
+    // A redirect to another origin drops what the registry knows.
+    char* text = voxgig_stringify(val, -1);
+    clean_add_util(ctx, text);
+    free(text);
+    own = true;
+  }
+  voxgig_release(hargs);
+  return own;
+}
+
+// Places or clears the credential under name, the one in effect.
+static Spec* prepare_auth_as(Context* ctx, Spec* spec, voxgig_value* headers,
+                             voxgig_value* options, const char* name,
+                             PNError** err) {
+  // A credential left under the declared name would travel beside the renamed one.
+  if (0 != strcmp(name, CRED_NAME)) {
     voxgig_value* k = voxgig_new_string(CRED_NAME);
     voxgig_delprop(headers, k);
     voxgig_release(k);
-    return spec;
   }
 
   voxgig_value* akey_key = voxgig_new_string(OPTION_APIKEY);
@@ -49,23 +104,57 @@ Spec* prepare_auth_util(Context* ctx, PNError** err) {
   }
 
   if (skip) {
-    voxgig_value* k = voxgig_new_string(CRED_NAME);
+    voxgig_value* k = voxgig_new_string(name);
     voxgig_delprop(headers, k);
     voxgig_release(k);
   } else {
     voxgig_value* prefix_v = getpath2(options, "auth", "prefix");
     const char* auth_prefix = voxgig_is_string(prefix_v) ? voxgig_as_string(prefix_v) : "";
     const char* apikey_val = voxgig_is_string(apikey) ? voxgig_as_string(apikey) : "";
-    // A raw credential (empty prefix, e.g. an apiKey scheme) must go in
-    // as-is; only a non-empty prefix (Bearer/Basic/OAuth) is space-joined.
     if (auth_prefix[0] == '\0') {
-      setp(headers, CRED_NAME, v_str(apikey_val));
+      setp(headers, name, v_str(apikey_val));
     } else {
-      char buf[1024];
-      snprintf(buf, sizeof(buf), "%s %s", auth_prefix, apikey_val);
-      setp(headers, CRED_NAME, v_str(buf));
+      char* joined = auth_join(auth_prefix, " ", apikey_val);
+      if (NULL == joined) {
+        *err = context_make_error(ctx, "auth_alloc", "Could not allocate the credential.");
+        return NULL;
+      }
+      setp(headers, name, v_str(joined));
+      free(joined);
     }
   }
 
   return spec;
+}
+
+Spec* prepare_auth_util(Context* ctx, PNError** err) {
+  *err = NULL;
+  Spec* spec = ctx->spec;
+  if (!spec) {
+    *err = context_make_error(ctx, "auth_no_spec", "Expected context spec property to be defined.");
+    return NULL;
+  }
+
+  voxgig_value* headers = spec->headers;
+  voxgig_value* options = ctx->client ? sdk_options_map(ctx->client) : ctx->options;
+  if (own_header(ctx, options)) return spec;
+
+  voxgig_value* auth = getp(options, "auth");
+  if (v_is_noval(auth) || v_is_null(auth)) {
+    voxgig_value* k = voxgig_new_string(CRED_NAME);
+    voxgig_delprop(headers, k);
+    voxgig_release(k);
+    return spec;
+  }
+
+  char* owned = NULL;
+  const char* name = auth_name(options, &owned);
+  if (NULL == name) {
+    *err = context_make_error(ctx, "auth_alloc", "Could not allocate the credential name.");
+    return NULL;
+  }
+
+  Spec* out = prepare_auth_as(ctx, spec, headers, options, name, err);
+  free(owned);
+  return out;
 }

@@ -17,7 +17,7 @@ class Active
 {
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
-    public array $destination;
+    public ?array $destination = null;
     public ?string $ifMatch = null;
     public string $operation;
     public ?bool $rejectIfContentPreexists = null;
@@ -49,7 +49,7 @@ class ActiveCreateData
 {
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
-    public array $destination;
+    public ?array $destination = null;
     public ?string $ifMatch = null;
     public string $operation;
     public ?bool $rejectIfContentPreexists = null;
@@ -62,6 +62,11 @@ class ActiveCreateData
 
 /** Request payload for Active#update. */
 class ActiveUpdateData
+{
+}
+
+/** Request payload for Active#patch. */
+class ActivePatchData
 {
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
@@ -103,20 +108,6 @@ class CommandCreateData
     public ?string $name = null;
 }
 
-/** Entity1 entity data model. */
-class Entity1
-{
-    public ?string $obsidian = null;
-    public ?string $self = null;
-}
-
-/** Request payload for Entity1#load. */
-class Entity1LoadMatch
-{
-    public ?string $obsidian = null;
-    public ?string $self = null;
-}
-
 /** Mcp entity data model. */
 class Mcp
 {
@@ -129,7 +120,7 @@ class Mcp
 /** Request payload for Mcp#load. */
 class McpLoadMatch
 {
-    public string $id;
+    public ?string $id = null;
     public ?string $jsonrpc = null;
     public ?string $method = null;
     public ?array $params = null;
@@ -142,6 +133,16 @@ class McpCreateData
     public string $jsonrpc;
     public string $method;
     public ?array $params = null;
+}
+
+/** ObsidianLocalRest entity data model. */
+class ObsidianLocalRest
+{
+}
+
+/** Request payload for ObsidianLocalRest#load. */
+class ObsidianLocalRestLoadMatch
+{
 }
 
 /** Open entity data model. */
@@ -157,24 +158,55 @@ class OpenCreateData
     public ?bool $new_leaf = null;
 }
 
+/** Openapi entity data model. */
+class Openapi
+{
+}
+
+/** Request payload for Openapi#load. */
+class OpenapiLoadMatch
+{
+}
+
 /** Search entity data model. */
 class Search
 {
+    public string $filename;
+    public mixed $result;
+}
+
+/** Request payload for Search#list. */
+class SearchListMatch
+{
+    public ?string $filename = null;
+    public mixed $result = null;
 }
 
 /** Request payload for Search#create. */
 class SearchCreateData
 {
+    public ?float $context_length = null;
+    public string $query;
+    public string $filename;
+    public mixed $result;
 }
 
 /** System entity data model. */
 class System
 {
+    public ?bool $authenticated = null;
+    public ?string $ok = null;
+    public ?string $service = null;
+    public ?array $versions = null;
 }
 
 /** Request payload for System#load. */
 class SystemLoadMatch
 {
+    public ?bool $authenticated = null;
+    public ?string $ok = null;
+    public ?string $service = null;
+    public ?array $versions = null;
 }
 
 /** Tag entity data model. */
@@ -196,7 +228,7 @@ class Vault
 {
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
-    public array $destination;
+    public ?array $destination = null;
     public ?array $files = null;
     public ?string $id = null;
     public ?string $ifMatch = null;
@@ -239,7 +271,7 @@ class VaultCreateData
     public string $id;
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
-    public array $destination;
+    public ?array $destination = null;
     public ?array $files = null;
     public ?string $ifMatch = null;
     public string $operation;
@@ -255,10 +287,15 @@ class VaultCreateData
 class VaultUpdateData
 {
     public string $id;
+}
+
+/** Request payload for Vault#patch. */
+class VaultPatchData
+{
+    public string $id;
     public ?string $content = null;
     public ?bool $createTargetIfMissing = null;
     public ?array $destination = null;
-    public ?array $files = null;
     public ?string $ifMatch = null;
     public ?string $operation = null;
     public ?bool $rejectIfContentPreexists = null;

@@ -8,7 +8,7 @@
 export interface Active {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   ifMatch?: string
   operation: string
   rejectIfContentPreexists?: boolean
@@ -36,7 +36,7 @@ export interface ActiveLoadMatch {
 export interface ActiveCreateData {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   ifMatch?: string
   operation: string
   rejectIfContentPreexists?: boolean
@@ -45,9 +45,13 @@ export interface ActiveCreateData {
   targetType: string
   value?: any
   within?: number
+  $body?: Uint8Array | ArrayBuffer | Blob | ReadableStream | AsyncIterable<Uint8Array> | string
 }
 
 export interface ActiveUpdateData {
+}
+
+export interface ActivePatchData {
   content?: string
   createTargetIfMissing?: boolean
   destination?: Record<string, any>
@@ -80,16 +84,6 @@ export interface CommandCreateData {
   name?: string
 }
 
-export interface Entity1 {
-  obsidian?: string
-  self?: string
-}
-
-export interface Entity1LoadMatch {
-  obsidian?: string
-  self?: string
-}
-
 export interface Mcp {
   id?: string
   jsonrpc: string
@@ -98,7 +92,7 @@ export interface Mcp {
 }
 
 export interface McpLoadMatch {
-  id: string
+  id?: string
   jsonrpc?: string
   method?: string
   params?: Record<string, any>
@@ -111,6 +105,12 @@ export interface McpCreateData {
   params?: Record<string, any>
 }
 
+export interface ObsidianLocalRest {
+}
+
+export interface ObsidianLocalRestLoadMatch {
+}
+
 export interface Open {
   id?: string
 }
@@ -120,10 +120,27 @@ export interface OpenCreateData {
   new_leaf?: boolean
 }
 
+export interface Openapi {
+}
+
+export interface OpenapiLoadMatch {
+}
+
 export interface Search {
+  filename: string
+  result: any
+}
+
+export interface SearchListMatch {
+  filename?: string
+  result?: any
 }
 
 export interface SearchCreateData {
+  context_length?: number
+  query: string
+  filename: string
+  result: any
 
   // Selects a custom action instead of the plain create:
   //   'simple'
@@ -133,9 +150,17 @@ export interface SearchCreateData {
 }
 
 export interface System {
+  authenticated?: boolean
+  ok?: string
+  service?: string
+  versions?: Record<string, any>
 }
 
 export interface SystemLoadMatch {
+  authenticated?: boolean
+  ok?: string
+  service?: string
+  versions?: Record<string, any>
 }
 
 export interface Tag {
@@ -151,7 +176,7 @@ export interface TagListMatch {
 export interface Vault {
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   files?: any[]
   id?: string
   ifMatch?: string
@@ -166,6 +191,12 @@ export interface Vault {
 
 export interface VaultLoadMatch {
   id: string
+
+  // Selects a custom action instead of the plain load:
+  //   'vault'
+  // The remaining keys are that action's own payload.
+  $action?: string
+  [action: string]: any
 }
 
 export interface VaultListMatch {
@@ -188,7 +219,7 @@ export interface VaultCreateData {
   id: string
   content?: string
   createTargetIfMissing?: boolean
-  destination: Record<string, any>
+  destination?: Record<string, any>
   files?: any[]
   ifMatch?: string
   operation: string
@@ -198,14 +229,18 @@ export interface VaultCreateData {
   targetType: string
   value?: any
   within?: number
+  $body?: Uint8Array | ArrayBuffer | Blob | ReadableStream | AsyncIterable<Uint8Array> | string
 }
 
 export interface VaultUpdateData {
   id: string
+}
+
+export interface VaultPatchData {
+  id: string
   content?: string
   createTargetIfMissing?: boolean
   destination?: Record<string, any>
-  files?: any[]
   ifMatch?: string
   operation?: string
   rejectIfContentPreexists?: boolean

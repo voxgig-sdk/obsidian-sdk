@@ -1,6 +1,9 @@
 package entity
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/voxgig-sdk/obsidian-sdk/go/core"
 
 	vs "github.com/voxgig-sdk/obsidian-sdk/go/utility/struct"
@@ -11,7 +14,7 @@ type SystemEntity struct {
 	client  *core.ObsidianSDK
 	utility *core.Utility
 	entopts map[string]any
-	data    map[string]any
+	data    any
 	match   map[string]any
 	entctx  *core.Context
 	deleted bool
@@ -50,12 +53,35 @@ func NewSystemEntity(client *core.ObsidianSDK, entopts map[string]any) *SystemEn
 
 func (e *SystemEntity) GetName() string { return e.name }
 
+// An entity prints and serialises as its data, as ts's toString and toJSON
+// do: the client it holds carries the options.
+func (e *SystemEntity) String() string {
+	return "System " + vs.Jsonify(e.data, map[string]any{"indent": 0})
+}
+
+func (e *SystemEntity) GoString() string {
+	return e.String()
+}
+
+func (e *SystemEntity) MarshalJSON() ([]byte, error) {
+	data, ok := e.data.(map[string]any)
+	if !ok {
+		return json.Marshal(e.data)
+	}
+	out := map[string]any{}
+	for k, v := range data {
+		out[k] = v
+	}
+	out["voxgig$entity"] = "System"
+	return json.Marshal(out)
+}
+
 func (e *SystemEntity) MarkDeleted() {
 	e.deleted = true
 }
 
 
-// Deleted reports whether a successful Remove has resolved on this instance.
+// Deleted reports whether a remove has marked this instance deleted.
 func (e *SystemEntity) Deleted() bool {
 	return e.deleted
 }
@@ -71,10 +97,7 @@ func (e *SystemEntity) Make() core.Entity {
 
 func (e *SystemEntity) Data(args ...any) any {
 	if len(args) > 0 && args[0] != nil {
-		e.data = core.ToMapAny(vs.Clone(args[0]))
-		if e.data == nil {
-			e.data = map[string]any{}
-		}
+		e.data = vs.Clone(args[0])
 		e.utility.FeatureHook(e.entctx, "SetData")
 	}
 
@@ -118,8 +141,8 @@ func (e *SystemEntity) MatchTyped(match ...System) System {
 	return typedFrom[System](e.Match())
 }
 
-func (e *SystemEntity) Stream(action string, args map[string]any, callopts map[string]any) <-chan any {
-	out := make(chan any)
+func (e *SystemEntity) Stream(action string, args map[string]any, callopts map[string]any) <-chan core.StreamItem {
+	out := make(chan core.StreamItem)
 
 	if callopts == nil {
 		callopts = map[string]any{}
@@ -154,14 +177,7 @@ func (e *SystemEntity) Stream(action string, args map[string]any, callopts map[s
 	ctx := utility.MakeContext(ctxmap, e.entctx)
 	ctx.Meta["stream"] = callopts
 
-	// Outbound: expose the caller's payload so the request builder / transport
-	// can stream it as the request body.
-	if body := callopts["body"]; body != nil {
-		ctx.Reqdata["body$"] = body
-		ctx.Meta["stream_out"] = body
-	}
-
-	send := func(item any) bool {
+	send := func(item core.StreamItem) bool {
 		select {
 		case <-signal:
 			return false
@@ -170,76 +186,114 @@ func (e *SystemEntity) Stream(action string, args map[string]any, callopts map[s
 		}
 	}
 
-	go func() {
-		defer close(out)
-
-		utility.FeatureHook(ctx, "PrePoint")
-		point, err := utility.MakePoint(ctx)
-		ctx.Out["point"] = point
+	// What MakeError or Done hands back: the error, as the last value, or
+	// under `throw: false` the data there is.
+	sendData := func(data any, err error) {
 		if err != nil {
-			return
-		}
-
-		utility.FeatureHook(ctx, "PreSpec")
-		spec, err := utility.MakeSpec(ctx)
-		ctx.Out["spec"] = spec
-		if err != nil {
-			return
-		}
-
-		utility.FeatureHook(ctx, "PreRequest")
-		req, err := utility.MakeRequest(ctx)
-		ctx.Out["request"] = req
-		if err != nil {
-			return
-		}
-
-		utility.FeatureHook(ctx, "PreResponse")
-		resp, err := utility.MakeResponse(ctx)
-		ctx.Out["response"] = resp
-		if err != nil {
-			return
-		}
-
-		utility.FeatureHook(ctx, "PreResult")
-		result, err := utility.MakeResult(ctx)
-		ctx.Out["result"] = result
-		if err != nil {
-			return
-		}
-
-		utility.FeatureHook(ctx, "PreDone")
-
-		// Inbound: prefer the streaming feature's incremental iterator; else
-		// fall back to the materialised items so Stream always yields.
-		if ctx.Result != nil && ctx.Result.Stream != nil {
-			for item := range ctx.Result.Stream() {
-				if !send(item) {
-					return
-				}
-			}
-			return
-		}
-
-		data, derr := utility.Done(ctx)
-		if derr != nil {
+			send(core.StreamItem{Err: err})
 			return
 		}
 		switch d := data.(type) {
 		case []any:
 			for _, item := range d {
-				if !send(item) {
+				if !send(core.StreamItem{Item: item}) {
 					return
 				}
 			}
 		case nil:
 			// nothing to yield
 		default:
-			send(d)
+			send(core.StreamItem{Item: d})
 		}
+	}
+
+	go func() {
+		defer close(out)
+
+		predone := false
+
+		// A panicking hook or stream function leaves through MakeError, as
+		// runOp's does. A goroutine the stream function starts is out of reach.
+		defer func() {
+			if r := recover(); r != nil {
+				sendData(e.recovered(ctx, r))
+			}
+			if !predone {
+				if herr := e.lateDone(ctx); herr != nil {
+					send(core.StreamItem{Err: herr})
+				}
+			}
+		}()
+
+		// A failed step leaves through MakeError, as an operation's does.
+		if err := e.streamSteps(ctx); err != nil {
+			sendData(utility.MakeError(ctx, err))
+			return
+		}
+
+		predone = true
+		utility.FeatureHook(ctx, "PreDone")
+
+		// Inbound: prefer the streaming feature's incremental iterator; else
+		// fall back to the materialised items so Stream always yields.
+		if ctx.Result != nil && ctx.Result.Stream != nil {
+			// Done does not run on this path, so its record is cleaned here.
+			utility.CleanExplain(ctx)
+			for item := range ctx.Result.Stream() {
+				if !send(core.StreamItem{Item: item}) {
+					return
+				}
+			}
+			return
+		}
+
+		sendData(utility.Done(ctx))
 	}()
 
 	return out
+}
+
+// The steps before PreDone, with their hooks; the first that fails hands
+// back its error.
+func (e *SystemEntity) streamSteps(ctx *core.Context) error {
+	utility := e.utility
+
+	utility.FeatureHook(ctx, "PrePoint")
+	point, err := utility.MakePoint(ctx)
+	ctx.Out["point"] = point
+	if err != nil {
+		return err
+	}
+
+	utility.FeatureHook(ctx, "PreSpec")
+	spec, err := utility.MakeSpec(ctx)
+	ctx.Out["spec"] = spec
+	if err != nil {
+		return err
+	}
+
+	utility.FeatureHook(ctx, "PreRequest")
+	req, err := utility.MakeRequest(ctx)
+	ctx.Out["request"] = req
+	if err != nil {
+		return err
+	}
+
+	utility.FeatureHook(ctx, "PreResponse")
+	resp, err := utility.MakeResponse(ctx)
+	ctx.Out["response"] = resp
+	if err != nil {
+		return err
+	}
+
+	utility.FeatureHook(ctx, "PreResult")
+	result, err := utility.MakeResult(ctx)
+	ctx.Out["result"] = result
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 
@@ -259,9 +313,9 @@ func (e *SystemEntity) Load(reqmatch map[string]any, ctrl map[string]any) (any, 
 				e.match = ctx.Result.Resmatch
 			}
 			if ctx.Result.Resdata != nil {
-				e.data = core.ToMapAny(vs.Clone(ctx.Result.Resdata))
-				if e.data == nil {
-					e.data = map[string]any{}
+				e.data = map[string]any{}
+				if data := core.ToMapAny(vs.Clone(ctx.Result.Resdata)); data != nil {
+					e.data = data
 				}
 			}
 		}
@@ -296,13 +350,32 @@ func (e *SystemEntity) Update(_ map[string]any, _ map[string]any) (any, error) {
 }
 
 
+func (e *SystemEntity) Patch(_ map[string]any, _ map[string]any) (any, error) {
+	return core.UnsupportedOp("patch", e.name)
+}
+
+
 func (e *SystemEntity) Remove(_ map[string]any, _ map[string]any) (any, error) {
 	return core.UnsupportedOp("remove", e.name)
 }
 
 
-func (e *SystemEntity) runOp(ctx *core.Context, postDone func()) (any, error) {
+func (e *SystemEntity) runOp(ctx *core.Context, postDone func()) (out any, err error) {
 	utility := e.utility
+
+	predone := false
+
+	defer func() {
+		if r := recover(); r != nil {
+			out, err = e.recovered(ctx, r)
+		}
+		// A refusal, a failed step or a panic left before PreDone.
+		if !predone {
+			if herr := e.lateDone(ctx); herr != nil {
+				out, err = nil, herr
+			}
+		}
+	}()
 
 	utility.FeatureHook(ctx, "PrePoint")
 	point, err := utility.MakePoint(ctx)
@@ -339,12 +412,13 @@ func (e *SystemEntity) runOp(ctx *core.Context, postDone func()) (any, error) {
 		return utility.MakeError(ctx, err)
 	}
 
+	predone = true
 	utility.FeatureHook(ctx, "PreDone")
 	postDone()
 
-	out, doneErr := utility.Done(ctx)
-	if doneErr != nil {
-		return out, doneErr
+	out, err = utility.Done(ctx)
+	if err != nil {
+		return out, err
 	}
 
 	opname := ""
@@ -360,4 +434,36 @@ func (e *SystemEntity) runOp(ctx *core.Context, postDone func()) (any, error) {
 	}
 
 	return out, nil
+}
+
+// PreDone on an exit that left before it. What the hook panics with leaves
+// cleaned, in place of the error already on its way out; nil under
+// `throw: false`.
+func (e *SystemEntity) lateDone(ctx *core.Context) (herr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			var ok bool
+			if herr, ok = r.(error); !ok {
+				herr = fmt.Errorf("%v", r)
+			}
+			if cerr, ok := e.utility.Clean(ctx, herr).(error); ok {
+				herr = cerr
+			}
+			if ctx.Ctrl.Throw != nil && !*ctx.Ctrl.Throw {
+				herr = nil
+			}
+		}
+	}()
+	e.utility.FeatureHook(ctx, "PreDone")
+	return nil
+}
+
+// A hook, fetcher or parser that panics never reached MakeError, and its
+// message can quote the request.
+func (e *SystemEntity) recovered(ctx *core.Context, r any) (any, error) {
+	perr, ok := r.(error)
+	if !ok {
+		perr = fmt.Errorf("%v", r)
+	}
+	return e.utility.MakeError(ctx, perr)
 }

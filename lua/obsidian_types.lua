@@ -9,7 +9,7 @@
 ---@class Active
 ---@field content? string
 ---@field createTargetIfMissing? boolean
----@field destination table
+---@field destination? table
 ---@field ifMatch? string
 ---@field operation string
 ---@field rejectIfContentPreexists? boolean
@@ -35,7 +35,7 @@
 ---@class ActiveCreateData
 ---@field content? string
 ---@field createTargetIfMissing? boolean
----@field destination table
+---@field destination? table
 ---@field ifMatch? string
 ---@field operation string
 ---@field rejectIfContentPreexists? boolean
@@ -46,6 +46,8 @@
 ---@field within? number
 
 ---@class ActiveUpdateData
+
+---@class ActivePatchData
 ---@field content? string
 ---@field createTargetIfMissing? boolean
 ---@field destination? table
@@ -73,14 +75,6 @@
 ---@field id string
 ---@field name? string
 
----@class Entity1
----@field obsidian? string
----@field self? string
-
----@class Entity1LoadMatch
----@field obsidian? string
----@field self? string
-
 ---@class Mcp
 ---@field id? string
 ---@field jsonrpc string
@@ -88,7 +82,7 @@
 ---@field params? table
 
 ---@class McpLoadMatch
----@field id string
+---@field id? string
 ---@field jsonrpc? string
 ---@field method? string
 ---@field params? table
@@ -99,6 +93,10 @@
 ---@field method string
 ---@field params? table
 
+---@class ObsidianLocalRest
+
+---@class ObsidianLocalRestLoadMatch
+
 ---@class Open
 ---@field id? string
 
@@ -106,13 +104,35 @@
 ---@field id string
 ---@field new_leaf? boolean
 
+---@class Openapi
+
+---@class OpenapiLoadMatch
+
 ---@class Search
+---@field filename string
+---@field result any
+
+---@class SearchListMatch
+---@field filename? string
+---@field result? any
 
 ---@class SearchCreateData
+---@field context_length? number
+---@field query string
+---@field filename string
+---@field result any
 
 ---@class System
+---@field authenticated? boolean
+---@field ok? string
+---@field service? string
+---@field versions? table
 
 ---@class SystemLoadMatch
+---@field authenticated? boolean
+---@field ok? string
+---@field service? string
+---@field versions? table
 
 ---@class Tag
 ---@field count? number
@@ -125,7 +145,7 @@
 ---@class Vault
 ---@field content? string
 ---@field createTargetIfMissing? boolean
----@field destination table
+---@field destination? table
 ---@field files? table
 ---@field id? string
 ---@field ifMatch? string
@@ -159,7 +179,7 @@
 ---@field id string
 ---@field content? string
 ---@field createTargetIfMissing? boolean
----@field destination table
+---@field destination? table
 ---@field files? table
 ---@field ifMatch? string
 ---@field operation string
@@ -172,10 +192,12 @@
 
 ---@class VaultUpdateData
 ---@field id string
+
+---@class VaultPatchData
+---@field id string
 ---@field content? string
 ---@field createTargetIfMissing? boolean
 ---@field destination? table
----@field files? table
 ---@field ifMatch? string
 ---@field operation? string
 ---@field rejectIfContentPreexists? boolean

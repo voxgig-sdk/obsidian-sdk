@@ -1,4 +1,6 @@
 /dist/
 /obsidian-cli
 /go-cli
+/go.work
+/go.work.sum
 .jostraca/

@@ -44,7 +44,7 @@ const live_runner_1 = require("../../live-runner");
 const live_entity_1 = require("../../live-entity");
 const __1 = require("../../..");
 const utility_1 = require("../../utility");
-(0, utility_1.loadEnvLocal)(__dirname + '/../../../.env.local');
+(0, utility_1.loadEnvLocal)(__dirname + '/../../../../.env.local');
 (0, node_test_1.describe)('SystemEntity', async () => {
     // Per-test live pacing. Delay is read from sdk-test-control.json's
     // `test.live.delayMs`; only sleeps when OBSIDIAN_TEST_LIVE=TRUE.
@@ -54,6 +54,14 @@ const utility_1 = require("../../utility");
         const ent = testsdk.System();
         (0, node_assert_1.default)(null != ent);
     });
+    (0, node_test_1.test)('validate', async (t) => {
+        if (null == __1.config.feature?.validate) {
+            t.skip('feature not present in this SDK: validate');
+            return;
+        }
+        const client = __1.ObsidianSDK.test(undefined, { feature: { validate: { active: true } } });
+        await node_assert_1.default.rejects(client.System().load({ "authenticated": "x" }), (err) => 'validate_failed' === err.code);
+    });
     (0, node_test_1.test)('basic', async (t) => {
         const live = 'TRUE' === process.env.OBSIDIAN_TEST_LIVE;
         for (const op of ['load']) {
@@ -62,7 +70,7 @@ const utility_1 = require("../../utility");
         }
         const setup = basicSetup();
         if (setup.live) {
-            return (0, live_entity_1.runLiveEntity)(setup, { "active": true, "alias": { "field": {} }, "fields": {}, "name": "system", "op": { "load": { "input": "data", "name": "load", "points": [{ "a": true, "co": { "id": "GET /obsidian-local-rest-api.crt", "source": "openapi3", "version": 2 }, "g": {}, "k": "http", "m": "GET", "o": "/obsidian-local-rest-api.crt", "q": {}, "r": {}, "s": [{ "lit": "obsidian-local-rest-api.crt" }], "t": { "req": "`reqdata`", "res": "`body`" }, "index$": 0 }, { "a": true, "co": { "id": "GET /openapi.yaml", "source": "openapi3", "version": 2 }, "g": {}, "k": "http", "m": "GET", "o": "/openapi.yaml", "q": {}, "r": {}, "s": [{ "lit": "openapi.yaml" }], "t": { "req": "`reqdata`", "res": "`body`" }, "index$": 1 }], "key$": "load" } }, "relations": { "ancestors": [] }, "key$": "system", "name__orig": "system", "Name": "System", "name_": "system", "name-": "system", "NAME": "SYSTEM", "index$": 6 }, { "active": true, "entity": "system", "key$": "BasicSystemFlow", "kind": "basic", "name": "BasicSystemFlow", "param": {}, "step": [{ "a": true, "d": {}, "i": { "ref": "system_ref01", "srcdatavar": "system_ref01_data", "suffix": "_dt0" }, "m": {}, "o": "load", "s": [], "v": [{ "apply": "TextFieldMark", "def": { "mark": "Mark01-system_ref01" } }], "index$": 0 }] }, 'System', { "GET /obsidian-local-rest-api.crt": { "protocol": "http", "parameters": [] }, "GET /openapi.yaml": { "protocol": "http", "parameters": [] } });
+            return (0, live_entity_1.runLiveEntity)(setup, { "active": true, "alias": { "field": {} }, "fields": { "authenticated": { "a": true, "h": "Authenticated", "n": "authenticated", "r": false, "sh": "Is your current request authenticated?", "t": "`$BOOLEAN`", "key$": "authenticated", "index$": 0 }, "ok": { "a": true, "h": "Ok", "n": "ok", "r": false, "sh": "'OK'", "t": "`$STRING`", "key$": "ok", "index$": 1 }, "service": { "a": true, "h": "Service", "n": "service", "r": false, "sh": "'Obsidian Local REST API'", "t": "`$STRING`", "key$": "service", "index$": 2 }, "versions": { "a": true, "h": "Versions", "n": "versions", "r": false, "t": "`$OBJECT`", "key$": "versions", "index$": 3 } }, "name": "system", "op": { "load": { "input": "data", "name": "load", "points": [{ "a": true, "co": { "id": "GET /", "source": "openapi3", "version": 2 }, "g": {}, "k": "http", "m": "GET", "o": "/", "q": {}, "r": {}, "rs": { "kind": "json", "media": "application/json" }, "s": [], "t": { "req": "`reqdata`", "res": "`body`" }, "index$": 0 }], "key$": "load" } }, "relations": { "ancestors": [] }, "fact": { "desc": { "cell": "", "code": "", "codecell": "", "flat": "", "inline": "", "label": "", "link": "", "raw": "", "text": "", "vendor": true } }, "key$": "system", "name__orig": "system", "Name": "System", "name_": "system", "name-": "system", "NAME": "SYSTEM", "index$": 7 }, { "active": true, "entity": "system", "key$": "BasicSystemFlow", "kind": "basic", "name": "BasicSystemFlow", "param": {}, "step": [{ "a": true, "d": {}, "i": { "ref": "system_ref01", "srcdatavar": "system_ref01_data", "suffix": "_dt0" }, "m": {}, "o": "load", "s": [], "v": [{ "apply": "TextFieldMark", "def": { "mark": "Mark01-system_ref01" } }], "index$": 0 }] }, 'System', { "GET /": { "protocol": "http", "parameters": [] } }, { strict: LIVE_STRICT, t });
         }
         const client = setup.client;
         const struct = setup.struct;
@@ -76,6 +84,11 @@ const utility_1 = require("../../utility");
         (0, node_assert_1.default)(null != system_ref01_data_dt0);
     });
 });
+// main.kit.test.live.strict is true (the default is true): a live
+// request that fails, or a live test missing an input it needs,
+// fails the test.
+// An account with no record for a test to read skips it either way.
+const LIVE_STRICT = true;
 function basicSetup(extra) {
     // TODO: fix test def options
     const options = {}; // null

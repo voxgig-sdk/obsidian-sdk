@@ -20,13 +20,16 @@ Create a new SDK client instance.
 | Name | Type | Description |
 | --- | --- | --- |
 | `$options` | `array` | SDK configuration options. |
+| `$options["server"]` | `array` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `$options["apikey"]` | `string` | API key for authentication. |
-| `$options["base"]` | `string` | Base URL for API requests. |
-| `$options["prefix"]` | `string` | URL prefix appended after base. |
-| `$options["suffix"]` | `string` | URL suffix appended after path. |
-| `$options["headers"]` | `array` | Custom headers for all requests. |
-| `$options["feature"]` | `array` | Feature configuration. |
-| `$options["system"]` | `array` | System overrides (e.g. custom fetch). |
+| `$options["base"]` | `string` | Base URL of the API server. |
+| `$options["prefix"]` | `string` | URL path prefix prepended to all requests. |
+| `$options["suffix"]` | `string` | URL path suffix appended to all requests. |
+| `$options["headers"]` | `array` | Headers sent with every request. |
+| `$options["feature"]` | `array` | Feature activation flags. |
+| `$options["extend"]` | `array` | Additional feature instances to load. |
+| `$options["system"]` | `array` | System overrides, such as a custom fetch function. |
+| `$options["tls"]` | `array` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Static Methods
@@ -50,17 +53,21 @@ Create a new `ActiveEntity` instance. Pass `null` for no initial data.
 
 Create a new `CommandEntity` instance. Pass `null` for no initial data.
 
-#### `Entity1($data = null)`
-
-Create a new `Entity1Entity` instance. Pass `null` for no initial data.
-
 #### `Mcp($data = null)`
 
 Create a new `McpEntity` instance. Pass `null` for no initial data.
 
+#### `ObsidianLocalRest($data = null)`
+
+Create a new `ObsidianLocalRestEntity` instance. Pass `null` for no initial data.
+
 #### `Open($data = null)`
 
 Create a new `OpenEntity` instance. Pass `null` for no initial data.
+
+#### `Openapi($data = null)`
+
+Create a new `OpenapiEntity` instance. Pass `null` for no initial data.
 
 #### `Search($data = null)`
 
@@ -127,55 +134,66 @@ $active = $client->Active();
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `array` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `array` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `string` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `bool` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `mixed` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `mixed` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `mixed` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
 
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
-
-Create a new entity with the given data. Throws on error.
-
-```php
-$result = $client->Active()->create([
-  "destination" => null, // array
-  "operation" => null, // string
-  "target" => null, // mixed
-  "targetType" => null, // string
-]);
-```
-
 #### `load(array $reqmatch, ?array $ctrl = null): mixed`
 
-Load a single entity matching the given criteria. Throws on error.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
 
 ```php
 $result = $client->Active()->load();
 ```
 
-#### `remove(array $reqmatch, ?array $ctrl = null): mixed`
+#### `create(array $reqdata, ?array $ctrl = null): mixed`
 
-Remove the entity matching the given criteria. Throws on error.
+Create a new entity with the given data. Returns the created entity and throws on error.
 
 ```php
-$result = $client->Active()->remove();
+$result = $client->Active()->create([
+  "operation" => "example_operation", // string
+  "target" => "example_target", // mixed
+  "targetType" => "example_targetType", // string
+]);
 ```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string or a stream resource. A stream resource is read in full before the request is sent, so that a retry sends the same bytes.
 
 #### `update(array $reqdata, ?array $ctrl = null): mixed`
 
-Update an existing entity. The data must include the entity `id`. Throws on error.
+Update an existing entity. Returns the updated entity and throws on error.
 
 ```php
 $result = $client->Active()->update([
   // Fields to update
 ]);
+```
+
+#### `patch(array $reqdata, ?array $ctrl = null): mixed`
+
+Change part of an existing entity: only the fields given are sent. Returns the patched entity and throws on error.
+
+```php
+$result = $client->Active()->patch([
+  // Only the fields to change
+]);
+```
+
+#### `remove(array $reqmatch, ?array $ctrl = null): mixed`
+
+Remove the entity matching the given criteria. Returns the entity, marked as deleted, and throws on error.
+
+```php
+$result = $client->Active()->remove();
 ```
 
 ### Common Methods
@@ -223,22 +241,22 @@ $command = $client->Command();
 
 ### Operations
 
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
-
-Create a new entity with the given data. Throws on error.
-
-```php
-$result = $client->Command()->create([
-  "id" => null, // string
-]);
-```
-
 #### `list(?array $reqmatch = null, ?array $ctrl = null): mixed`
 
-List entities matching the given criteria (call with no argument to list all). Returns an array. Throws on error.
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record, and throws on error.
 
 ```php
 $results = $client->Command()->list();
+```
+
+#### `create(array $reqdata, ?array $ctrl = null): mixed`
+
+Create a new entity with the given data. Returns the created entity and throws on error.
+
+```php
+$result = $client->Command()->create([
+  "id" => "example_id", // string
+]);
 ```
 
 ### Common Methods
@@ -271,59 +289,6 @@ Return the entity name.
 
 ---
 
-## Entity1Entity
-
-```php
-$entity1 = $client->Entity1();
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `obsidian` | `string` | No | Obsidian plugin API version |
-| `self` | `string` | No | Plugin version. |
-
-### Operations
-
-#### `load(array $reqmatch, ?array $ctrl = null): mixed`
-
-Load a single entity matching the given criteria. Throws on error.
-
-```php
-$result = $client->Entity1()->load();
-```
-
-### Common Methods
-
-#### `data_get(): array`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set($data): void`
-
-Set the entity data.
-
-#### `match_get(): array`
-
-Get the entity match criteria.
-
-#### `match_set($match): void`
-
-Set the entity match criteria.
-
-#### `make(): Entity1Entity`
-
-Create a new `Entity1Entity` instance with the same client and
-options.
-
-#### `get_name(): string`
-
-Return the entity name.
-
-
----
-
 ## McpEntity
 
 ```php
@@ -341,23 +306,23 @@ $mcp = $client->Mcp();
 
 ### Operations
 
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
-
-Create a new entity with the given data. Throws on error.
-
-```php
-$result = $client->Mcp()->create([
-  "jsonrpc" => null, // string
-  "method" => null, // string
-]);
-```
-
 #### `load(array $reqmatch, ?array $ctrl = null): mixed`
 
-Load a single entity matching the given criteria. Throws on error.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
 
 ```php
 $result = $client->Mcp()->load(["id" => "mcp_id"]);
+```
+
+#### `create(array $reqdata, ?array $ctrl = null): mixed`
+
+Create a new entity with the given data. Returns the created entity and throws on error.
+
+```php
+$result = $client->Mcp()->create([
+  "jsonrpc" => "example_jsonrpc", // string
+  "method" => "example_method", // string
+]);
 ```
 
 ### Common Methods
@@ -390,6 +355,52 @@ Return the entity name.
 
 ---
 
+## ObsidianLocalRestEntity
+
+```php
+$obsidian_local_rest = $client->ObsidianLocalRest();
+```
+
+### Operations
+
+#### `load(array $reqmatch, ?array $ctrl = null): mixed`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
+
+```php
+$result = $client->ObsidianLocalRest()->load();
+```
+
+### Common Methods
+
+#### `data_get(): array`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set($data): void`
+
+Set the entity data.
+
+#### `match_get(): array`
+
+Get the entity match criteria.
+
+#### `match_set($match): void`
+
+Set the entity match criteria.
+
+#### `make(): ObsidianLocalRestEntity`
+
+Create a new `ObsidianLocalRestEntity` instance with the same client and
+options.
+
+#### `get_name(): string`
+
+Return the entity name.
+
+
+---
+
 ## OpenEntity
 
 ```php
@@ -406,11 +417,11 @@ $open = $client->Open();
 
 #### `create(array $reqdata, ?array $ctrl = null): mixed`
 
-Create a new entity with the given data. Throws on error.
+Create a new entity with the given data. Returns the created entity and throws on error.
 
 ```php
 $result = $client->Open()->create([
-  "id" => null, // string
+  "id" => "example_id", // string
 ]);
 ```
 
@@ -444,21 +455,73 @@ Return the entity name.
 
 ---
 
+## OpenapiEntity
+
+```php
+$openapi = $client->Openapi();
+```
+
+### Operations
+
+#### `load(array $reqmatch, ?array $ctrl = null): mixed`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
+
+```php
+$result = $client->Openapi()->load();
+```
+
+### Common Methods
+
+#### `data_get(): array`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set($data): void`
+
+Set the entity data.
+
+#### `match_get(): array`
+
+Get the entity match criteria.
+
+#### `match_set($match): void`
+
+Set the entity match criteria.
+
+#### `make(): OpenapiEntity`
+
+Create a new `OpenapiEntity` instance with the same client and
+options.
+
+#### `get_name(): string`
+
+Return the entity name.
+
+
+---
+
 ## SearchEntity
 
 ```php
 $search = $client->Search();
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `string` | Yes | Path to the matching file |
+| `result` | `mixed` | Yes |  |
+
 ### Operations
 
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
+#### `list(?array $reqmatch = null, ?array $ctrl = null): mixed`
 
-Create a new entity with the given data. Throws on error.
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record, and throws on error.
 
 ```php
-$result = $client->Search()->create([
-]);
+$results = $client->Search()->list();
 ```
 
 ### Common Methods
@@ -497,11 +560,20 @@ Return the entity name.
 $system = $client->System();
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `bool` | No | Is your current request authenticated? |
+| `ok` | `string` | No | 'OK' |
+| `service` | `string` | No | 'Obsidian Local REST API' |
+| `versions` | `array` | No |  |
+
 ### Operations
 
 #### `load(array $reqmatch, ?array $ctrl = null): mixed`
 
-Load a single entity matching the given criteria. Throws on error.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
 
 ```php
 $result = $client->System()->load();
@@ -554,7 +626,7 @@ $tag = $client->Tag();
 
 #### `list(?array $reqmatch = null, ?array $ctrl = null): mixed`
 
-List entities matching the given criteria (call with no argument to list all). Returns an array. Throws on error.
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record, and throws on error.
 
 ```php
 $results = $client->Tag()->list();
@@ -602,7 +674,7 @@ $vault = $client->Vault();
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `bool` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `array` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `array` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `array` | No |  |
 | `id` | `string` | No |  |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -611,28 +683,14 @@ $vault = $client->Vault();
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `mixed` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `mixed` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `mixed` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `int` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
 
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
-
-Create a new entity with the given data. Throws on error.
-
-```php
-$result = $client->Vault()->create([
-  "id" => null, // string
-  "destination" => null, // array
-  "operation" => null, // string
-  "target" => null, // mixed
-  "targetType" => null, // string
-]);
-```
-
 #### `list(?array $reqmatch = null, ?array $ctrl = null): mixed`
 
-List entities matching the given criteria (call with no argument to list all). Returns an array. Throws on error.
+List entities matching the given criteria (call with no argument to list all). Returns an array of entities, one per record, and throws on error.
 
 ```php
 $results = $client->Vault()->list();
@@ -640,29 +698,55 @@ $results = $client->Vault()->list();
 
 #### `load(array $reqmatch, ?array $ctrl = null): mixed`
 
-Load a single entity matching the given criteria. Throws on error.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, and throws on error.
 
 ```php
 $result = $client->Vault()->load(["id" => "vault_id"]);
 ```
 
-#### `remove(array $reqmatch, ?array $ctrl = null): mixed`
+#### `create(array $reqdata, ?array $ctrl = null): mixed`
 
-Remove the entity matching the given criteria. Throws on error.
+Create a new entity with the given data. Returns the created entity and throws on error.
 
 ```php
-$result = $client->Vault()->remove(["id" => "vault_id"]);
+$result = $client->Vault()->create([
+  "id" => "example_id", // string
+  "operation" => "example_operation", // string
+  "target" => "example_target", // mixed
+  "targetType" => "example_targetType", // string
+]);
 ```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string or a stream resource. A stream resource is read in full before the request is sent, so that a retry sends the same bytes.
 
 #### `update(array $reqdata, ?array $ctrl = null): mixed`
 
-Update an existing entity. The data must include the entity `id`. Throws on error.
+Update an existing entity. The data must include the entity `id`. Returns the updated entity and throws on error.
 
 ```php
 $result = $client->Vault()->update([
   "id" => "vault_id",
   // Fields to update
 ]);
+```
+
+#### `patch(array $reqdata, ?array $ctrl = null): mixed`
+
+Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Returns the patched entity and throws on error.
+
+```php
+$result = $client->Vault()->patch([
+  "id" => "vault_id",
+  // Only the fields to change
+]);
+```
+
+#### `remove(array $reqmatch, ?array $ctrl = null): mixed`
+
+Remove the entity matching the given criteria. Returns the entity, marked as deleted, and throws on error.
+
+```php
+$result = $client->Vault()->remove(["id" => "vault_id"]);
 ```
 
 ### Common Methods
@@ -705,6 +789,7 @@ Return the entity name.
 | `paging` | 0.0.1 | Paging |
 | `ratelimit` | 0.0.1 | Rate limiting |
 | `retry` | 0.0.1 | Retry |
+| `station` | 0.0.1 | Station control surface binding for outbound integrations |
 | `test` | 0.0.1 | Test transport |
 | `timeout` | 0.0.1 | Timeout |
 
@@ -720,6 +805,7 @@ $client = new ObsidianSDK([
     "paging" => ["active" => true],
     "ratelimit" => ["active" => true],
     "retry" => ["active" => true],
+    "station" => ["active" => true],
     "test" => ["active" => true],
     "timeout" => ["active" => true],
   ],
@@ -730,24 +816,24 @@ $client = new ObsidianSDK([
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
 
-`ratelimit`, `retry`, `timeout` wrap the transport. Each
+`ratelimit`, `retry`, `station`, `timeout` wrap the transport. Each
 wraps whatever is already installed, so **activation order is nesting order**:
 a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -825,6 +911,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -853,6 +940,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -884,11 +972,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -940,6 +1028,44 @@ its default unless you name it.
   sees. See [Ordering](#ordering) above.
 - Inactive by default: leaving it out costs nothing at runtime.
 
+#### `station`
+
+Station control surface binding for outbound integrations.
+
+**Configuration**
+
+| Option | Default |
+|---|---|
+| `active` | `false` |
+| `capture` | `'meta'` |
+| `fromEnv` | `true` |
+| `instance` | `''` |
+| `profile` | `''` |
+| `register` | `true` |
+| `secret` | `''` |
+| `url` | `''` |
+
+| Option | Type |
+|---|---|
+| `as` | string |
+| `calleropts` | map |
+| `station` | any |
+
+These take no default: the feature behaves one way when you supply them and
+another when you do not.
+
+**Usage**
+
+Set `feature.station.active` to true in the client options, and override any option above in the same entry. Every option keeps
+its default unless you name it.
+
+**Considerations**
+
+- Wraps the transport: its place in the activation order decides what it
+  sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
+- Inactive by default: leaving it out costs nothing at runtime.
+
 #### `test`
 
 Test transport.
@@ -965,10 +1091,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`
@@ -985,6 +1110,7 @@ Timeout.
 | Option | Type |
 |---|---|
 | `clearTimer` | function |
+| `now` | function |
 | `setTimer` | function |
 
 These take no default: the feature behaves one way when you supply them and

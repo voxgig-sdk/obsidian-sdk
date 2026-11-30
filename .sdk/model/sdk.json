@@ -1,15 +1,6 @@
 {
-  "NAME": "OBSIDIAN",
-  "Name": "Obsidian",
   "def": "obsidian-local-rest-api-openapi.yaml",
   "main": {
-    "api": {
-      "entity": {},
-      "guide": {}
-    },
-    "custom": {
-      "plurals": {}
-    },
     "def": {
       "desc": ""
     },
@@ -33,6 +24,7 @@
         "repr": "auto"
       },
       "contributor": {},
+      "copies": "merge",
       "doc": {
         "active": true,
         "assets": {
@@ -53,7 +45,7 @@
         },
         "edition": {
           "github-pages": {
-            "active": true,
+            "active": false,
             "base": "node_modules/@voxgig/docgen/project/.sdk",
             "brand": {},
             "filter": {
@@ -149,7 +141,7 @@
               "a": true,
               "h": "Destination",
               "n": "destination",
-              "r": true,
+              "r": false,
               "sh": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
               "t": "`$OBJECT`",
               "union": {
@@ -216,7 +208,7 @@
               "h": "Value",
               "n": "value",
               "r": false,
-              "sh": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+              "sh": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
               "t": "`$ANY`"
             },
             "within": {
@@ -231,6 +223,7 @@
           "name": "active",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
@@ -246,28 +239,34 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "create_target_if_missing",
-                        "or": "create_target_if_missing",
+                        "or": "Create-Target-If-Missing",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -275,14 +274,16 @@
                   "k": "http",
                   "m": "POST",
                   "o": "/active/",
-                  "q": {
-                    "exist": [
-                      "create_target_if_missing",
-                      "markdown_patch_version",
-                      "reject_if_content_preexist"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
+                  "rb": {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  },
+                  "rs": {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  },
                   "s": [
                     {
                       "lit": "active"
@@ -296,6 +297,7 @@
               ]
             },
             "load": {
+              "active": true,
               "input": "data",
               "name": "load",
               "points": [
@@ -311,19 +313,23 @@
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "content",
+                        "explode": false,
                         "k": "header",
                         "n": "target_scope",
-                        "or": "target_scope",
+                        "or": "Target-Scope",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -331,13 +337,30 @@
                   "k": "http",
                   "m": "GET",
                   "o": "/active/",
-                  "q": {
-                    "exist": [
-                      "markdown_patch_version",
-                      "target_scope"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
+                  "rs": {
+                    "alternatives": [
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.document-map+json"
+                      },
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.note+json"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/html"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "active"
@@ -351,11 +374,25 @@
               ]
             },
             "patch": {
+              "active": true,
               "input": "data",
               "name": "patch",
               "points": [
                 {
                   "a": true,
+                  "bf": [
+                    "content",
+                    "createTargetIfMissing",
+                    "destination",
+                    "ifMatch",
+                    "operation",
+                    "rejectIfContentPreexists",
+                    "scope",
+                    "target",
+                    "targetType",
+                    "value",
+                    "within"
+                  ],
                   "co": {
                     "id": "PATCH /active/",
                     "source": "openapi3",
@@ -366,85 +403,105 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "create_target_if_missing",
-                        "or": "create_target_if_missing",
+                        "or": "Create-Target-If-Missing",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "destination",
-                        "or": "destination",
+                        "or": "Destination",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "if_match",
-                        "or": "if_match",
+                        "or": "If-Match",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "operation",
-                        "or": "operation",
+                        "or": "Operation",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "target",
-                        "or": "target",
+                        "or": "Target",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "content",
+                        "explode": false,
                         "k": "header",
                         "n": "target_scope",
-                        "or": "target_scope",
+                        "or": "Target-Scope",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "target_type",
-                        "or": "target_type",
+                        "or": "Target-Type",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "within",
-                        "or": "within",
+                        "or": "Within",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -452,21 +509,22 @@
                   "k": "http",
                   "m": "PATCH",
                   "o": "/active/",
-                  "q": {
-                    "exist": [
-                      "create_target_if_missing",
-                      "destination",
-                      "if_match",
-                      "markdown_patch_version",
-                      "operation",
-                      "reject_if_content_preexist",
-                      "target",
-                      "target_scope",
-                      "target_type",
-                      "within"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
+                  "rb": {
+                    "alternatives": [
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.patch-instruction+json"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "active"
@@ -492,6 +550,7 @@
               ]
             },
             "remove": {
+              "active": true,
               "input": "data",
               "name": "remove",
               "points": [
@@ -507,10 +566,12 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": true,
                         "k": "query",
                         "n": "permanent",
                         "or": "permanent",
                         "r": false,
+                        "style": "form",
                         "t": "`$STRING`"
                       }
                     ]
@@ -518,11 +579,7 @@
                   "k": "http",
                   "m": "DELETE",
                   "o": "/active/",
-                  "q": {
-                    "exist": [
-                      "permanent"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
                   "s": [
                     {
@@ -537,11 +594,13 @@
               ]
             },
             "update": {
+              "active": true,
               "input": "data",
               "name": "update",
               "points": [
                 {
                   "a": true,
+                  "bf": false,
                   "co": {
                     "id": "PUT /active/",
                     "source": "openapi3",
@@ -552,19 +611,23 @@
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -572,13 +635,22 @@
                   "k": "http",
                   "m": "PUT",
                   "o": "/active/",
-                  "q": {
-                    "exist": [
-                      "markdown_patch_version",
-                      "reject_if_content_preexist"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
+                  "rb": {
+                    "alternatives": [
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "rs": {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  },
                   "s": [
                     {
                       "lit": "active"
@@ -624,6 +696,7 @@
           "name": "command",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
@@ -640,7 +713,7 @@
                         "a": true,
                         "k": "param",
                         "n": "id",
-                        "or": "command_id",
+                        "or": "commandId",
                         "r": true,
                         "t": "`$STRING`"
                       }
@@ -675,6 +748,7 @@
               ]
             },
             "list": {
+              "active": true,
               "input": "data",
               "name": "list",
               "points": [
@@ -691,6 +765,10 @@
                   "o": "/commands/",
                   "q": {},
                   "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "commands"
@@ -699,61 +777,6 @@
                   "t": {
                     "req": "`reqdata`",
                     "res": "`body.commands`"
-                  }
-                }
-              ]
-            }
-          },
-          "relations": {
-            "ancestors": []
-          }
-        },
-        "entity1": {
-          "active": true,
-          "alias": {
-            "field": {}
-          },
-          "fields": {
-            "obsidian": {
-              "a": true,
-              "h": "Obsidian",
-              "n": "obsidian",
-              "r": false,
-              "sh": "Obsidian plugin API version",
-              "t": "`$STRING`"
-            },
-            "self": {
-              "a": true,
-              "h": "Self",
-              "n": "self",
-              "r": false,
-              "sh": "Plugin version.",
-              "t": "`$STRING`"
-            }
-          },
-          "name": "entity1",
-          "op": {
-            "load": {
-              "input": "data",
-              "name": "load",
-              "points": [
-                {
-                  "a": true,
-                  "co": {
-                    "id": "GET /",
-                    "source": "openapi3",
-                    "version": 2
-                  },
-                  "g": {},
-                  "k": "http",
-                  "m": "GET",
-                  "o": "/",
-                  "q": {},
-                  "r": {},
-                  "s": [],
-                  "t": {
-                    "req": "`reqdata`",
-                    "res": "`body.versions`"
                   }
                 }
               ]
@@ -814,11 +837,18 @@
           "name": "mcp",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
                 {
                   "a": true,
+                  "bf": [
+                    "id",
+                    "jsonrpc",
+                    "method",
+                    "params"
+                  ],
                   "co": {
                     "id": "POST /mcp/",
                     "source": "openapi3",
@@ -828,18 +858,22 @@
                     "header": [
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "mcp_protocol_version",
-                        "or": "mcp_protocol_version",
+                        "or": "MCP-Protocol-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "mcp_session_id",
-                        "or": "mcp_session_id",
+                        "or": "Mcp-Session-Id",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -847,12 +881,7 @@
                   "k": "http",
                   "m": "POST",
                   "o": "/mcp/",
-                  "q": {
-                    "exist": [
-                      "mcp_protocol_version",
-                      "mcp_session_id"
-                    ]
-                  },
+                  "q": {},
                   "r": {},
                   "s": [
                     {
@@ -867,6 +896,7 @@
               ]
             },
             "load": {
+              "active": true,
               "input": "data",
               "name": "load",
               "points": [
@@ -881,18 +911,22 @@
                     "header": [
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "mcp_protocol_version",
-                        "or": "mcp_protocol_version",
+                        "or": "MCP-Protocol-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "mcp_session_id",
-                        "or": "mcp_session_id",
+                        "or": "Mcp-Session-Id",
                         "r": true,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ]
@@ -902,14 +936,60 @@
                   "o": "/mcp/",
                   "q": {
                     "exist": [
-                      "mcp_protocol_version",
                       "mcp_session_id"
                     ]
                   },
                   "r": {},
+                  "rs": {
+                    "kind": "raw",
+                    "media": "text/event-stream"
+                  },
                   "s": [
                     {
                       "lit": "mcp"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "obsidian_local_rest": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {},
+          "name": "obsidian_local_rest",
+          "op": {
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /obsidian-local-rest-api.crt",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "g": {},
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/obsidian-local-rest-api.crt",
+                  "q": {},
+                  "r": {},
+                  "s": [
+                    {
+                      "lit": "obsidian-local-rest-api.crt"
                     }
                   ],
                   "t": {
@@ -935,6 +1015,7 @@
               "h": "Id",
               "n": "id",
               "r": false,
+              "syn": true,
               "t": "`$STRING`"
             }
           },
@@ -945,6 +1026,7 @@
           "name": "open",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
@@ -969,10 +1051,12 @@
                     "query": [
                       {
                         "a": true,
+                        "explode": true,
                         "k": "query",
                         "n": "new_leaf",
-                        "or": "new_leaf",
+                        "or": "newLeaf",
                         "r": false,
+                        "style": "form",
                         "t": "`$BOOLEAN`"
                       }
                     ]
@@ -982,8 +1066,7 @@
                   "o": "/open/{filename}",
                   "q": {
                     "exist": [
-                      "id",
-                      "new_leaf"
+                      "id"
                     ]
                   },
                   "r": {
@@ -1011,15 +1094,80 @@
             "ancestors": []
           }
         },
-        "search": {
+        "openapi": {
           "active": true,
           "alias": {
             "field": {}
           },
           "fields": {},
+          "name": "openapi",
+          "op": {
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /openapi.yaml",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "g": {},
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/openapi.yaml",
+                  "q": {},
+                  "r": {},
+                  "s": [
+                    {
+                      "lit": "openapi.yaml"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "search": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "filename": {
+              "a": true,
+              "h": "Filename",
+              "n": "filename",
+              "r": true,
+              "sh": "Path to the matching file",
+              "t": "`$STRING`"
+            },
+            "result": {
+              "a": true,
+              "h": "Result",
+              "n": "result",
+              "r": true,
+              "t": "`$ANY`",
+              "union": {
+                "branches": 5,
+                "count": 1,
+                "depth": 0
+              }
+            }
+          },
           "name": "search",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
@@ -1035,18 +1183,22 @@
                       {
                         "a": true,
                         "ex": 100,
+                        "explode": true,
                         "k": "query",
                         "n": "context_length",
-                        "or": "context_length",
+                        "or": "contextLength",
                         "r": false,
+                        "style": "form",
                         "t": "`$NUMBER`"
                       },
                       {
                         "a": true,
+                        "explode": true,
                         "k": "query",
                         "n": "query",
                         "or": "query",
                         "r": true,
+                        "style": "form",
                         "t": "`$STRING`"
                       }
                     ]
@@ -1057,11 +1209,14 @@
                   "q": {
                     "$action": "simple",
                     "exist": [
-                      "context_length",
                       "query"
                     ]
                   },
                   "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "search"
@@ -1074,9 +1229,17 @@
                     "req": "`reqdata`",
                     "res": "`body`"
                   }
-                },
+                }
+              ]
+            },
+            "list": {
+              "active": true,
+              "input": "data",
+              "name": "list",
+              "points": [
                 {
                   "a": true,
+                  "bf": false,
                   "co": {
                     "id": "POST /search/",
                     "source": "openapi3",
@@ -1088,6 +1251,14 @@
                   "o": "/search/",
                   "q": {},
                   "r": {},
+                  "rb": {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.jsonlogic+json"
+                  },
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "search"
@@ -1110,54 +1281,64 @@
           "alias": {
             "field": {}
           },
-          "fields": {},
+          "fields": {
+            "authenticated": {
+              "a": true,
+              "h": "Authenticated",
+              "n": "authenticated",
+              "r": false,
+              "sh": "Is your current request authenticated?",
+              "t": "`$BOOLEAN`"
+            },
+            "ok": {
+              "a": true,
+              "h": "Ok",
+              "n": "ok",
+              "r": false,
+              "sh": "'OK'",
+              "t": "`$STRING`"
+            },
+            "service": {
+              "a": true,
+              "h": "Service",
+              "n": "service",
+              "r": false,
+              "sh": "'Obsidian Local REST API'",
+              "t": "`$STRING`"
+            },
+            "versions": {
+              "a": true,
+              "h": "Versions",
+              "n": "versions",
+              "r": false,
+              "t": "`$OBJECT`"
+            }
+          },
           "name": "system",
           "op": {
             "load": {
+              "active": true,
               "input": "data",
               "name": "load",
               "points": [
                 {
                   "a": true,
                   "co": {
-                    "id": "GET /obsidian-local-rest-api.crt",
+                    "id": "GET /",
                     "source": "openapi3",
                     "version": 2
                   },
                   "g": {},
                   "k": "http",
                   "m": "GET",
-                  "o": "/obsidian-local-rest-api.crt",
+                  "o": "/",
                   "q": {},
                   "r": {},
-                  "s": [
-                    {
-                      "lit": "obsidian-local-rest-api.crt"
-                    }
-                  ],
-                  "t": {
-                    "req": "`reqdata`",
-                    "res": "`body`"
-                  }
-                },
-                {
-                  "a": true,
-                  "co": {
-                    "id": "GET /openapi.yaml",
-                    "source": "openapi3",
-                    "version": 2
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
                   },
-                  "g": {},
-                  "k": "http",
-                  "m": "GET",
-                  "o": "/openapi.yaml",
-                  "q": {},
-                  "r": {},
-                  "s": [
-                    {
-                      "lit": "openapi.yaml"
-                    }
-                  ],
+                  "s": [],
                   "t": {
                     "req": "`reqdata`",
                     "res": "`body`"
@@ -1196,6 +1377,7 @@
           "name": "tag",
           "op": {
             "list": {
+              "active": true,
               "input": "data",
               "name": "list",
               "points": [
@@ -1212,6 +1394,10 @@
                   "o": "/tags/",
                   "q": {},
                   "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "tags"
@@ -1255,7 +1441,7 @@
               "a": true,
               "h": "Destination",
               "n": "destination",
-              "r": true,
+              "r": false,
               "sh": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented.",
               "t": "`$OBJECT`",
               "union": {
@@ -1276,6 +1462,7 @@
               "h": "Id",
               "n": "id",
               "r": false,
+              "syn": true,
               "t": "`$STRING`"
             },
             "ifMatch": {
@@ -1336,7 +1523,7 @@
               "h": "Value",
               "n": "value",
               "r": false,
-              "sh": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…",
+              "sh": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…",
               "t": "`$ANY`"
             },
             "within": {
@@ -1355,6 +1542,7 @@
           "name": "vault",
           "op": {
             "create": {
+              "active": true,
               "input": "data",
               "name": "create",
               "points": [
@@ -1370,28 +1558,34 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "create_target_if_missing",
-                        "or": "create_target_if_missing",
+                        "or": "Create-Target-If-Missing",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ],
@@ -1411,16 +1605,21 @@
                   "o": "/vault/{filename}",
                   "q": {
                     "exist": [
-                      "create_target_if_missing",
-                      "id",
-                      "markdown_patch_version",
-                      "reject_if_content_preexist"
+                      "id"
                     ]
                   },
                   "r": {
                     "param": {
                       "filename": "id"
                     }
+                  },
+                  "rb": {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  },
+                  "rs": {
+                    "kind": "raw",
+                    "media": "text/markdown"
                   },
                   "s": [
                     {
@@ -1438,6 +1637,7 @@
               ]
             },
             "list": {
+              "active": true,
               "input": "data",
               "name": "list",
               "points": [
@@ -1454,6 +1654,10 @@
                   "o": "/vault/",
                   "q": {},
                   "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
                   "s": [
                     {
                       "lit": "vault"
@@ -1467,6 +1671,7 @@
               ]
             },
             "load": {
+              "active": true,
               "input": "data",
               "name": "load",
               "points": [
@@ -1482,19 +1687,23 @@
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "content",
+                        "explode": false,
                         "k": "header",
                         "n": "target_scope",
-                        "or": "target_scope",
+                        "or": "Target-Scope",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ],
@@ -1514,15 +1723,35 @@
                   "o": "/vault/{filename}",
                   "q": {
                     "exist": [
-                      "id",
-                      "markdown_patch_version",
-                      "target_scope"
+                      "id"
                     ]
                   },
                   "r": {
                     "param": {
                       "filename": "id"
                     }
+                  },
+                  "rs": {
+                    "alternatives": [
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.document-map+json"
+                      },
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.note+json"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/html"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
                   },
                   "s": [
                     {
@@ -1550,7 +1779,7 @@
                         "a": true,
                         "k": "param",
                         "n": "id",
-                        "or": "path_to_directory",
+                        "or": "pathToDirectory",
                         "r": true,
                         "t": "`$STRING`"
                       }
@@ -1560,6 +1789,7 @@
                   "m": "GET",
                   "o": "/vault/{pathToDirectory}/",
                   "q": {
+                    "$action": "vault",
                     "exist": [
                       "id"
                     ]
@@ -1568,6 +1798,10 @@
                     "param": {
                       "pathToDirectory": "id"
                     }
+                  },
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
                   },
                   "s": [
                     {
@@ -1585,11 +1819,25 @@
               ]
             },
             "patch": {
+              "active": true,
               "input": "data",
               "name": "patch",
               "points": [
                 {
                   "a": true,
+                  "bf": [
+                    "content",
+                    "createTargetIfMissing",
+                    "destination",
+                    "ifMatch",
+                    "operation",
+                    "rejectIfContentPreexists",
+                    "scope",
+                    "target",
+                    "targetType",
+                    "value",
+                    "within"
+                  ],
                   "co": {
                     "id": "PATCH /vault/{filename}",
                     "source": "openapi3",
@@ -1600,85 +1848,105 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "create_target_if_missing",
-                        "or": "create_target_if_missing",
+                        "or": "Create-Target-If-Missing",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "destination",
-                        "or": "destination",
+                        "or": "Destination",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "if_match",
-                        "or": "if_match",
+                        "or": "If-Match",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "operation",
-                        "or": "operation",
+                        "or": "Operation",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "target",
-                        "or": "target",
+                        "or": "Target",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "content",
+                        "explode": false,
                         "k": "header",
                         "n": "target_scope",
-                        "or": "target_scope",
+                        "or": "Target-Scope",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "target_type",
-                        "or": "target_type",
+                        "or": "Target-Type",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
+                        "explode": false,
                         "k": "header",
                         "n": "within",
-                        "or": "within",
+                        "or": "Within",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ],
@@ -1698,23 +1966,27 @@
                   "o": "/vault/{filename}",
                   "q": {
                     "exist": [
-                      "create_target_if_missing",
-                      "destination",
-                      "id",
-                      "if_match",
-                      "markdown_patch_version",
-                      "operation",
-                      "reject_if_content_preexist",
-                      "target",
-                      "target_scope",
-                      "target_type",
-                      "within"
+                      "id"
                     ]
                   },
                   "r": {
                     "param": {
                       "filename": "id"
                     }
+                  },
+                  "rb": {
+                    "alternatives": [
+                      {
+                        "kind": "json",
+                        "media": "application/vnd.olrapi.patch-instruction+json"
+                      },
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
                   },
                   "s": [
                     {
@@ -1744,6 +2016,7 @@
               ]
             },
             "remove": {
+              "active": true,
               "input": "data",
               "name": "remove",
               "points": [
@@ -1769,10 +2042,12 @@
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": true,
                         "k": "query",
                         "n": "permanent",
                         "or": "permanent",
                         "r": false,
+                        "style": "form",
                         "t": "`$STRING`"
                       }
                     ]
@@ -1782,8 +2057,7 @@
                   "o": "/vault/{filename}",
                   "q": {
                     "exist": [
-                      "id",
-                      "permanent"
+                      "id"
                     ]
                   },
                   "r": {
@@ -1807,11 +2081,13 @@
               ]
             },
             "update": {
+              "active": true,
               "input": "data",
               "name": "update",
               "points": [
                 {
                   "a": true,
+                  "bf": false,
                   "co": {
                     "id": "PUT /vault/{filename}",
                     "source": "openapi3",
@@ -1822,19 +2098,23 @@
                       {
                         "a": true,
                         "ex": "2",
+                        "explode": false,
                         "k": "header",
                         "n": "markdown_patch_version",
-                        "or": "markdown_patch_version",
+                        "or": "Markdown-Patch-Version",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       },
                       {
                         "a": true,
                         "ex": "false",
+                        "explode": false,
                         "k": "header",
                         "n": "reject_if_content_preexist",
-                        "or": "reject_if_content_preexist",
+                        "or": "Reject-If-Content-Preexists",
                         "r": false,
+                        "style": "simple",
                         "t": "`$STRING`"
                       }
                     ],
@@ -1854,15 +2134,27 @@
                   "o": "/vault/{filename}",
                   "q": {
                     "exist": [
-                      "id",
-                      "markdown_patch_version",
-                      "reject_if_content_preexist"
+                      "id"
                     ]
                   },
                   "r": {
                     "param": {
                       "filename": "id"
                     }
+                  },
+                  "rb": {
+                    "alternatives": [
+                      {
+                        "kind": "raw",
+                        "media": "text/markdown"
+                      }
+                    ],
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "rs": {
+                    "kind": "raw",
+                    "media": "text/markdown"
                   },
                   "s": [
                     {
@@ -1907,7 +2199,7 @@
               "now": "`$FUNCTION`",
               "onEntry": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Request/response capture ring buffer for debugging",
           "hook": {
@@ -1935,6 +2227,10 @@
               "active": true,
               "await": false
             },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": true,
               "await": false
@@ -1960,6 +2256,10 @@
               "await": false
             },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2025,7 +2325,7 @@
             "optspec": {
               "keygen": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Idempotency keys for safe retries of mutating operations",
           "hook": {
@@ -2049,6 +2349,14 @@
               "active": false,
               "await": false
             },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": true,
               "await": false
@@ -2069,7 +2377,15 @@
               "active": false,
               "await": false
             },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2121,9 +2437,10 @@
               "active": false
             },
             "optspec": {
-              "now": "`$FUNCTION`"
+              "now": "`$FUNCTION`",
+              "sink": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Statistics capture: per-operation counters and latency",
           "hook": {
@@ -2182,6 +2499,10 @@
             "SetData": {
               "active": false,
               "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
             }
           },
           "name": "metrics",
@@ -2233,6 +2554,7 @@
               "cursorParam": "cursor",
               "firstVar": "first",
               "limitParam": "limit",
+              "next": "auto",
               "pageParam": "page",
               "startPage": 1
             },
@@ -2240,7 +2562,7 @@
               "limit": "`$NUMBER`",
               "ops": "`$LIST`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Pagination signals for list operations",
           "hook": {
@@ -2264,6 +2586,14 @@
               "active": false,
               "await": false
             },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": true,
               "await": false
@@ -2284,7 +2614,15 @@
               "active": false,
               "await": false
             },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2334,14 +2672,14 @@
           "config": {
             "options": {
               "active": false,
-              "burst": 5,
               "rate": 5
             },
             "optspec": {
+              "burst": "`$NUMBER`",
               "now": "`$FUNCTION`",
               "sleep": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Client-side rate limiting via a token bucket",
           "hook": {
@@ -2365,6 +2703,14 @@
               "active": false,
               "await": false
             },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": false,
               "await": false
@@ -2385,7 +2731,15 @@
               "active": false,
               "await": false
             },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2453,7 +2807,7 @@
               "jitter": "`$BOOLEAN`",
               "sleep": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Automatic retry of transient failures with exponential backoff",
           "hook": {
@@ -2477,6 +2831,14 @@
               "active": false,
               "await": false
             },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": false,
               "await": false
@@ -2497,7 +2859,15 @@
               "active": false,
               "await": false
             },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2541,6 +2911,222 @@
           "transport": "wrap",
           "version": "0.0.1"
         },
+        "station": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen-station/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "capture": "meta",
+              "fromEnv": true,
+              "instance": "",
+              "profile": "",
+              "register": true,
+              "secret": "",
+              "url": ""
+            },
+            "optspec": {
+              "as": "`$STRING`",
+              "calleropts": "`$MAP`",
+              "station": "`$ANY`"
+            },
+            "strict": true
+          },
+          "deps": {
+            "csharp": {
+              "Voxgig.Station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "dart": {
+              "voxgig_station": {
+                "active": true,
+                "kind": "prod",
+                "version": ">=0.5.0"
+              }
+            },
+            "elixir": {
+              "voxgig_station": {
+                "active": true,
+                "kind": "prod",
+                "version": ">=0.5.0"
+              }
+            },
+            "go": {
+              "github.com/voxgig/station/go": {
+                "active": true,
+                "kind": "prod",
+                "version": "v0.5.0"
+              }
+            },
+            "java": {
+              "com.voxgig:station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "js": {
+              "@voxgig/station-js": {
+                "active": true,
+                "kind": "peer",
+                "version": ">=0.5.0"
+              }
+            },
+            "kotlin": {
+              "com.voxgig:station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "php": {
+              "voxgig/station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "py": {
+              "voxgig-station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "rb": {
+              "voxgig_station": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.5.0"
+              }
+            },
+            "rust": {
+              "voxgig_station": {
+                "active": true,
+                "kind": "prod",
+                "version": ">=0.5.0"
+              }
+            },
+            "swift": {
+              "VoxgigStation": {
+                "active": true,
+                "kind": "prod",
+                "url": "https://github.com/voxgig/station-swift",
+                "version": "0.5.0"
+              }
+            },
+            "ts": {
+              "@voxgig/station": {
+                "active": true,
+                "kind": "peer",
+                "version": ">=0.5.0"
+              }
+            }
+          },
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": true,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": true,
+              "await": false
+            },
+            "PrePoint": {
+              "active": true,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": true,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "station",
+          "needs": {},
+          "origname": "",
+          "package": "@voxgig/sdkgen-station",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "c": {
+              "deps": {}
+            },
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Station control surface binding for outbound integrations",
+          "transport": "wrap",
+          "version": "0.0.1"
+        },
         "test": {
           "active": true,
           "base": "node_modules/@voxgig/sdkgen/project/.sdk",
@@ -2552,7 +3138,7 @@
               "entity": "`$MAP`",
               "net": "`$MAP`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "In-memory mock transport for testing without a live server",
           "hook": {
@@ -2573,6 +3159,10 @@
               "await": false
             },
             "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
               "active": false,
               "await": false
             },
@@ -2597,6 +3187,10 @@
               "await": false
             },
             "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
               "active": false,
               "await": false
             },
@@ -2658,9 +3252,10 @@
             },
             "optspec": {
               "clearTimer": "`$FUNCTION`",
+              "now": "`$FUNCTION`",
               "setTimer": "`$FUNCTION`"
             },
-            "strict": false
+            "strict": true
           },
           "description": "Per-request timeout with transport abort",
           "hook": {
@@ -2684,6 +3279,14 @@
               "active": false,
               "await": false
             },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
             "PreRequest": {
               "active": false,
               "await": false
@@ -2704,7 +3307,15 @@
               "active": false,
               "await": false
             },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
             "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
               "active": false,
               "await": false
             }
@@ -2759,7 +3370,7 @@
           "param": {},
           "step": [
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "active_ref01"
@@ -2770,7 +3381,7 @@
               "v": []
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "active_ref01",
@@ -2780,6 +3391,27 @@
               },
               "m": {},
               "o": "update",
+              "s": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-active_ref01"
+                  }
+                }
+              ],
+              "v": []
+            },
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "active_ref01",
+                "srcdatavar": "active_ref01_data",
+                "suffix": "_pt0",
+                "textfield": "content"
+              },
+              "m": {},
+              "o": "patch",
               "s": [
                 {
                   "apply": "TextFieldMark",
@@ -2811,7 +3443,7 @@
               ]
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "active_ref01",
@@ -2863,36 +3495,6 @@
             }
           ]
         },
-        "BasicEntity1Flow": {
-          "active": true,
-          "entity": "entity1",
-          "key$": "BasicEntity1Flow",
-          "kind": "basic",
-          "name": "BasicEntity1Flow",
-          "param": {},
-          "step": [
-            {
-              "a": true,
-              "d": {},
-              "i": {
-                "ref": "entity1_ref01",
-                "srcdatavar": "entity1_ref01_data",
-                "suffix": "_dt0"
-              },
-              "m": {},
-              "o": "load",
-              "s": [],
-              "v": [
-                {
-                  "apply": "TextFieldMark",
-                  "def": {
-                    "mark": "Mark01-entity1_ref01"
-                  }
-                }
-              ]
-            }
-          ]
-        },
         "BasicMcpFlow": {
           "active": true,
           "entity": "mcp",
@@ -2913,7 +3515,7 @@
               "v": []
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "mcp_ref01",
@@ -2928,6 +3530,36 @@
                   "apply": "TextFieldMark",
                   "def": {
                     "mark": "Mark01-mcp_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicObsidianLocalRestFlow": {
+          "active": true,
+          "entity": "obsidian_local_rest",
+          "key$": "BasicObsidianLocalRestFlow",
+          "kind": "basic",
+          "name": "BasicObsidianLocalRestFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "obsidian_local_rest_ref01",
+                "srcdatavar": "obsidian_local_rest_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-obsidian_local_rest_ref01"
                   }
                 }
               ]
@@ -2957,6 +3589,36 @@
             }
           ]
         },
+        "BasicOpenapiFlow": {
+          "active": true,
+          "entity": "openapi",
+          "key$": "BasicOpenapiFlow",
+          "kind": "basic",
+          "name": "BasicOpenapiFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "openapi_ref01",
+                "srcdatavar": "openapi_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-openapi_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
         "BasicSearchFlow": {
           "active": true,
           "entity": "search",
@@ -2975,6 +3637,22 @@
               "o": "create",
               "s": [],
               "v": []
+            },
+            {
+              "a": true,
+              "d": {},
+              "i": {},
+              "m": {},
+              "o": "list",
+              "s": [],
+              "v": [
+                {
+                  "apply": "ItemExists",
+                  "def": {
+                    "ref": "search_ref01"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -3043,7 +3721,7 @@
           "param": {},
           "step": [
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "vault_ref01"
@@ -3072,7 +3750,7 @@
               ]
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "vault_ref01",
@@ -3082,6 +3760,27 @@
               },
               "m": {},
               "o": "update",
+              "s": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-vault_ref01"
+                  }
+                }
+              ],
+              "v": []
+            },
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "vault_ref01",
+                "srcdatavar": "vault_ref01_data",
+                "suffix": "_pt0",
+                "textfield": "content"
+              },
+              "m": {},
+              "o": "patch",
               "s": [
                 {
                   "apply": "TextFieldMark",
@@ -3115,7 +3814,7 @@
               ]
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "ref": "vault_ref01",
@@ -3129,7 +3828,7 @@
               "v": []
             },
             {
-              "a": true,
+              "a": false,
               "d": {},
               "i": {
                 "suffix": "_rt0"
@@ -3148,6 +3847,9 @@
             }
           ]
         }
+      },
+      "http": {
+        "useragent": ""
       },
       "info": {
         "description": "The Obsidian Local REST API with MCP plugin gives you two ways to interact with your Obsidian vault programmatically:\n\n- **REST API** — standard HTTP endpoints for reading and writing notes, searching vault contents, and more. Useful from scripts, applications, or any HTTP client.\n- **MCP server** — exposes the same capabilities as structured tools for AI assistants (Claude, Cursor, and other MCP-compatible clients). See the `POST /mcp/` endpoint for connection details.\n\n## Testing with this interface\n\nSelect any operation in the sidebar, then open the **Try It** tab to send a live request to your running Obsidian instance.\n\n**Authentication** — all requests require a Bearer token. In the **Try It** panel, expand the **Security** section and paste the API key shown in Obsidian under **Settings → Local REST API with MCP**.\n\n**Certificate warning** — the plugin generates a self-signed TLS certificate on first run. Most browsers will block requests to an untrusted certificate, so you may need to add it as a trusted certificate in your OS or browser settings before requests will go through. The steps vary by environment — search for \"trust self-signed certificate\" plus your OS or browser name if you're unsure. If that proves too cumbersome, you can enable the insecure HTTP server in your plugin settings instead and select \"HTTP (insecure mode)\" from the **Try It** section.\n",
@@ -3196,7 +3898,7 @@
       "optspec": {
         "allow": {
           "method": "GET,PUT,POST,PATCH,DELETE,OPTIONS",
-          "op": "create,update,load,list,remove,command,direct,graphql"
+          "op": "create,update,patch,load,list,remove,command,direct,graphql"
         },
         "apikey": "",
         "auth": {
@@ -3207,7 +3909,12 @@
         },
         "base": "http://localhost:8000",
         "clean": {
-          "keys": "key,token,id"
+          "active": true,
+          "hint": "0",
+          "keys": "key,secret,token,password,passwd,authorization,cookie,credential,signature",
+          "mask": "[redacted]",
+          "min": "4",
+          "values": ""
         },
         "entity": {
           "`$CHILD`": {
@@ -3235,6 +3942,10 @@
             "`$OPEN`": true
           }
         },
+        "tls": {
+          "ca": "",
+          "fingerprint": ""
+        },
         "utility": {}
       },
       "phase": {
@@ -3244,6 +3955,12 @@
         "top": {
           "active": true
         }
+      },
+      "publisher": {
+        "name": "",
+        "official": false,
+        "security": "",
+        "url": ""
       },
       "repo": {
         "host": "github.com",
@@ -3260,6 +3977,7 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "",
           "deps": {},
           "ext": "c",
           "feature": {
@@ -3268,6 +3986,15 @@
               "tests/sdk_pipeline_test.c"
             ],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "all",
+              "build",
+              "check-tls",
+              "clean",
+              "test"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3291,6 +4018,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": false,
             "registry": {
               "active": false,
               "name": "none",
@@ -3318,6 +4046,7 @@
           "superseded": [
             "tests/runner.h"
           ],
+          "surface": "",
           "title": "C"
         },
         "go": {
@@ -3330,6 +4059,7 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "",
           "deps": {},
           "ext": "go",
           "feature": {
@@ -3337,6 +4067,11 @@
               "test/feature_test.go"
             ],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3360,6 +4095,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "",
@@ -3388,7 +4124,8 @@
             "test/runner_test.go",
             "test/struct_runner_test.go"
           ],
-          "title": "Golang"
+          "surface": "",
+          "title": "Go"
         },
         "go-cli": {
           "active": true,
@@ -3400,11 +4137,15 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "go",
           "deps": {},
           "ext": "go",
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": []
           },
           "module": {
             "goversion": "",
@@ -3442,6 +4183,7 @@
           },
           "provides": {},
           "publish": {
+            "recipe": false,
             "registry": {
               "active": false,
               "name": "",
@@ -3466,6 +4208,7 @@
             "version": "0.0.1"
           },
           "superseded": [],
+          "surface": "cli",
           "title": "Go CLI"
         },
         "go-mcp": {
@@ -3478,11 +4221,15 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "go",
           "deps": {},
           "ext": "go",
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": []
           },
           "module": {
             "goversion": "",
@@ -3520,6 +4267,7 @@
           },
           "provides": {},
           "publish": {
+            "recipe": false,
             "registry": {
               "active": false,
               "name": "",
@@ -3544,7 +4292,11 @@
             "version": "0.0.1"
           },
           "superseded": [],
-          "title": "Go MCP server"
+          "surface": "mcp",
+          "title": "Go MCP server",
+          "tool": {
+            "write": false
+          }
         },
         "lua": {
           "active": true,
@@ -3556,6 +4308,7 @@
           "comment": {
             "line": "--"
           },
+          "consumes": "",
           "deps": {
             "dkjson": {
               "active": true,
@@ -3565,8 +4318,16 @@
           },
           "ext": "lua",
           "feature": {
-            "fullset": [],
+            "fullset": [
+              "test/feature_test.lua"
+            ],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "clean",
+              "publish"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3590,6 +4351,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "luarocks",
@@ -3617,6 +4379,7 @@
           "superseded": [
             "test/struct_runner.lua"
           ],
+          "surface": "",
           "title": "Lua"
         },
         "php": {
@@ -3629,11 +4392,18 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "",
           "deps": {},
           "ext": "php",
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish",
+              "test"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3657,6 +4427,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "packagist",
@@ -3684,6 +4455,7 @@
           "superseded": [
             "test/StructRunner.php"
           ],
+          "surface": "",
           "title": "PHP"
         },
         "py": {
@@ -3696,17 +4468,18 @@
           "comment": {
             "line": "#"
           },
-          "deps": {
-            "requests": {
-              "active": true,
-              "kind": "prod",
-              "version": "2.33"
-            }
-          },
+          "consumes": "",
+          "deps": {},
           "ext": "py",
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "clean",
+              "publish"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3730,6 +4503,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "pypi",
@@ -3757,6 +4531,7 @@
           "superseded": [
             "test/struct_runner.py"
           ],
+          "surface": "",
           "title": "Python"
         },
         "rb": {
@@ -3769,6 +4544,7 @@
           "comment": {
             "line": "#"
           },
+          "consumes": "",
           "deps": {
             "json": {
               "active": true,
@@ -3780,6 +4556,12 @@
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish",
+              "test"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3803,6 +4585,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "rubygems",
@@ -3830,6 +4613,7 @@
           "superseded": [
             "test/struct_runner.rb"
           ],
+          "surface": "",
           "title": "Ruby"
         },
         "ts": {
@@ -3842,6 +4626,7 @@
           "comment": {
             "line": "//"
           },
+          "consumes": "",
           "deps": {
             "@types/node": {
               "active": true,
@@ -3858,6 +4643,11 @@
           "feature": {
             "fullset": [],
             "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish"
+            ]
           },
           "module": {
             "goversion": "",
@@ -3881,6 +4671,7 @@
             "sekreto": true
           },
           "publish": {
+            "recipe": true,
             "registry": {
               "active": false,
               "name": "npm",
@@ -3912,6 +4703,7 @@
             "src/feature/secrets/sekreto/provider/Registry.ts",
             "src/feature/secrets/sekreto/provider/http.ts"
           ],
+          "surface": "",
           "title": "TypeScript"
         }
       },
@@ -3921,12 +4713,20 @@
           "base": "",
           "strict": true
         }
+      },
+      "text": {
+        "about_md": "",
+        "docs_url": "",
+        "entity_desc": {},
+        "homepage": "",
+        "meta_source": "",
+        "summary": "",
+        "tagline": "",
+        "title": "",
+        "website": ""
       }
     }
   },
   "name": "obsidian",
-  "name-": "obsidian",
-  "name_": "obsidian",
-  "name__orig": "obsidian",
   "origin": "voxgig-sdk"
 }

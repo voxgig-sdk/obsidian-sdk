@@ -1,0 +1,28 @@
+# BasicObsidianLocalRestFlow
+
+main: kit: flow: BasicObsidianLocalRestFlow:
+{
+  entity: "obsidian_local_rest",
+  kind: "basic",
+  name: "BasicObsidianLocalRestFlow",
+  step: [
+    {
+      i: {
+        ref: "obsidian_local_rest_ref01",
+        srcdatavar: "obsidian_local_rest_ref01_data",
+        suffix: "_dt0"
+      }
+
+      o: "load",
+      v: [
+        {
+          apply: "TextFieldMark",
+          def: {
+            mark: "Mark01-obsidian_local_rest_ref01"
+          }
+        }
+      ]
+    }
+  ],
+  "key$": "BasicObsidianLocalRestFlow"
+}

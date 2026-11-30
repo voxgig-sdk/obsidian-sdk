@@ -7,6 +7,7 @@ main: kit: flow: BasicActiveFlow:
   name: "BasicActiveFlow",
   step: [
     {
+      a: false,
       i: {
         ref: "active_ref01"
       }
@@ -15,6 +16,7 @@ main: kit: flow: BasicActiveFlow:
     }
 
     {
+      a: false,
       i: {
         ref: "active_ref01",
         srcdatavar: "active_ref01_data",
@@ -23,6 +25,25 @@ main: kit: flow: BasicActiveFlow:
       }
 
       o: "update",
+      s: [
+        {
+          apply: "TextFieldMark",
+          def: {
+            mark: "Mark01-active_ref01"
+          }
+        }
+      ]
+    }
+
+    {
+      i: {
+        ref: "active_ref01",
+        srcdatavar: "active_ref01_data",
+        suffix: "_pt0",
+        textfield: "content"
+      }
+
+      o: "patch",
       s: [
         {
           apply: "TextFieldMark",
@@ -52,6 +73,7 @@ main: kit: flow: BasicActiveFlow:
     }
 
     {
+      a: false,
       i: {
         ref: "active_ref01",
         suffix: "_rm0"

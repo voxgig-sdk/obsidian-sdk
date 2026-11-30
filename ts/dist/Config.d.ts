@@ -42,6 +42,7 @@ declare class Config {
             };
             optspec: {
                 now: string;
+                sink: string;
             };
             strict: boolean;
             transport: string;
@@ -53,6 +54,7 @@ declare class Config {
                 cursorParam: string;
                 firstVar: string;
                 limitParam: string;
+                next: string;
                 pageParam: string;
                 startPage: number;
             };
@@ -66,10 +68,10 @@ declare class Config {
         ratelimit: {
             options: {
                 active: boolean;
-                burst: number;
                 rate: number;
             };
             optspec: {
+                burst: string;
                 now: string;
                 sleep: string;
             };
@@ -92,6 +94,25 @@ declare class Config {
             strict: boolean;
             transport: string;
         };
+        station: {
+            options: {
+                active: boolean;
+                capture: string;
+                fromEnv: boolean;
+                instance: string;
+                profile: string;
+                register: boolean;
+                secret: string;
+                url: string;
+            };
+            optspec: {
+                as: string;
+                calleropts: string;
+                station: string;
+            };
+            strict: boolean;
+            transport: string;
+        };
         test: {
             options: {
                 active: boolean;
@@ -110,6 +131,7 @@ declare class Config {
             };
             optspec: {
                 clearTimer: string;
+                now: string;
                 setTimer: string;
             };
             strict: boolean;
@@ -131,9 +153,10 @@ declare class Config {
         entity: {
             active: {};
             command: {};
-            entity1: {};
             mcp: {};
+            obsidian_local_rest: {};
             open: {};
+            openapi: {};
             search: {};
             system: {};
             tag: {};
@@ -182,8 +205,14 @@ declare class Config {
                                 example: string;
                             }[];
                         };
-                        select: {
-                            exist: string[];
+                        select: {};
+                        body: {
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };
@@ -212,8 +241,14 @@ declare class Config {
                                 example: string;
                             }[];
                         };
-                        select: {
-                            exist: string[];
+                        select: {};
+                        response: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };
@@ -252,16 +287,31 @@ declare class Config {
                                 type: string;
                                 kind: string;
                                 example: string;
+                                field?: undefined;
+                            } | {
+                                name: string;
+                                orig: string;
+                                type: string;
+                                kind: string;
+                                field: boolean;
+                                example?: undefined;
                             } | {
                                 name: string;
                                 orig: string;
                                 type: string;
                                 kind: string;
                                 example?: undefined;
+                                field?: undefined;
                             })[];
                         };
-                        select: {
-                            exist: string[];
+                        select: {};
+                        body: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };
@@ -290,9 +340,7 @@ declare class Config {
                                 example: string;
                             }[];
                         };
-                        select: {
-                            exist: string[];
-                        };
+                        select: {};
                     }[];
                 };
                 update: {
@@ -320,8 +368,18 @@ declare class Config {
                                 example: string;
                             }[];
                         };
-                        select: {
-                            exist: string[];
+                        select: {};
+                        body: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };
@@ -398,38 +456,10 @@ declare class Config {
                         };
                         args: {};
                         select: {};
-                    }[];
-                };
-            };
-            relations: {
-                ancestors: never[];
-            };
-        };
-        entity1: {
-            fields: {
-                name: string;
-                title: string;
-                type: string;
-                short: string;
-            }[];
-            name: string;
-            op: {
-                load: {
-                    input: string;
-                    name: string;
-                    points: {
-                        kind: string;
-                        method: string;
-                        orig: string;
-                        segments: never[];
-                        parts: never[];
-                        rename: {};
-                        transform: {
-                            req: string;
-                            res: string;
+                        response: {
+                            kind: string;
+                            media: string;
                         };
-                        args: {};
-                        select: {};
                     }[];
                 };
             };
@@ -481,9 +511,7 @@ declare class Config {
                                 kind: string;
                             }[];
                         };
-                        select: {
-                            exist: string[];
-                        };
+                        select: {};
                     }[];
                 };
                 load: {
@@ -520,6 +548,39 @@ declare class Config {
                         select: {
                             exist: string[];
                         };
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
+        obsidian_local_rest: {
+            fields: never[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: {
+                            lit: string;
+                        }[];
+                        parts: string[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
                     }[];
                 };
             };
@@ -588,14 +649,55 @@ declare class Config {
                 ancestors: never[];
             };
         };
-        search: {
+        openapi: {
             fields: never[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: {
+                            lit: string;
+                        }[];
+                        parts: string[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
+        search: {
+            fields: ({
+                name: string;
+                title: string;
+                type: string;
+                req: boolean;
+                short: string;
+            } | {
+                name: string;
+                title: string;
+                type: string;
+                req: boolean;
+                short?: undefined;
+            })[];
             name: string;
             op: {
                 create: {
                     input: string;
                     name: string;
-                    points: ({
+                    points: {
                         kind: string;
                         method: string;
                         orig: string;
@@ -629,38 +731,13 @@ declare class Config {
                             $action: string;
                             exist: string[];
                         };
-                    } | {
-                        kind: string;
-                        method: string;
-                        orig: string;
-                        segments: {
-                            lit: string;
-                        }[];
-                        parts: string[];
-                        rename: {};
-                        transform: {
-                            req: string;
-                            res: string;
+                        response: {
+                            kind: string;
+                            media: string;
                         };
-                        args: {
-                            query?: undefined;
-                        };
-                        select: {
-                            $action?: undefined;
-                            exist?: undefined;
-                        };
-                    })[];
+                    }[];
                 };
-            };
-            relations: {
-                ancestors: never[];
-            };
-        };
-        system: {
-            fields: never[];
-            name: string;
-            op: {
-                load: {
+                list: {
                     input: string;
                     name: string;
                     points: {
@@ -678,6 +755,55 @@ declare class Config {
                         };
                         args: {};
                         select: {};
+                        body: {
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
+                    }[];
+                };
+            };
+            relations: {
+                ancestors: never[];
+            };
+        };
+        system: {
+            fields: ({
+                name: string;
+                title: string;
+                type: string;
+                short: string;
+            } | {
+                name: string;
+                title: string;
+                type: string;
+                short?: undefined;
+            })[];
+            name: string;
+            op: {
+                load: {
+                    input: string;
+                    name: string;
+                    points: {
+                        kind: string;
+                        method: string;
+                        orig: string;
+                        segments: never[];
+                        parts: never[];
+                        rename: {};
+                        transform: {
+                            req: string;
+                            res: string;
+                        };
+                        args: {};
+                        select: {};
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
                     }[];
                 };
             };
@@ -712,6 +838,10 @@ declare class Config {
                         };
                         args: {};
                         select: {};
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
                     }[];
                 };
             };
@@ -730,14 +860,14 @@ declare class Config {
                 name: string;
                 title: string;
                 type: string;
-                req: boolean;
-                short: string;
+                short?: undefined;
+                req?: undefined;
             } | {
                 name: string;
                 title: string;
                 type: string;
-                short?: undefined;
-                req?: undefined;
+                req: boolean;
+                short: string;
             })[];
             id: {
                 field: string;
@@ -788,6 +918,14 @@ declare class Config {
                         select: {
                             exist: string[];
                         };
+                        body: {
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
                     }[];
                 };
                 list: {
@@ -808,6 +946,10 @@ declare class Config {
                         };
                         args: {};
                         select: {};
+                        response: {
+                            kind: string;
+                            media: string;
+                        };
                     }[];
                 };
                 load: {
@@ -853,6 +995,15 @@ declare class Config {
                         };
                         select: {
                             exist: string[];
+                            $action?: undefined;
+                        };
+                        response: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
                         };
                     } | {
                         kind: string;
@@ -887,7 +1038,13 @@ declare class Config {
                             header?: undefined;
                         };
                         select: {
+                            $action: string;
                             exist: string[];
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
+                            alternatives?: undefined;
                         };
                     })[];
                 };
@@ -934,12 +1091,21 @@ declare class Config {
                                 type: string;
                                 kind: string;
                                 example: string;
+                                field?: undefined;
+                            } | {
+                                name: string;
+                                orig: string;
+                                type: string;
+                                kind: string;
+                                field: boolean;
+                                example?: undefined;
                             } | {
                                 name: string;
                                 orig: string;
                                 type: string;
                                 kind: string;
                                 example?: undefined;
+                                field?: undefined;
                             })[];
                             params: {
                                 name: string;
@@ -951,6 +1117,14 @@ declare class Config {
                         };
                         select: {
                             exist: string[];
+                        };
+                        body: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };
@@ -1041,6 +1215,18 @@ declare class Config {
                         };
                         select: {
                             exist: string[];
+                        };
+                        body: {
+                            alternatives: {
+                                kind: string;
+                                media: string;
+                            }[];
+                            kind: string;
+                            media: string;
+                        };
+                        response: {
+                            kind: string;
+                            media: string;
                         };
                     }[];
                 };

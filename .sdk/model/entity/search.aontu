@@ -4,6 +4,27 @@ main: kit: entity: search: {
 
   alias: field: {}
 
+  fields: {
+    filename: {
+      h: "Filename"
+      n: "filename"
+      r: true
+      sh: "Path to the matching file"
+      t: "`$STRING`"
+    }
+    result: {
+      h: "Result"
+      n: "result"
+      r: true
+      t: "`$ANY`"
+      union: {
+        branches: 5
+        count: 1
+        depth: 0
+      }
+    }
+  }
+
   name: "search"
   op: {
     create: {
@@ -19,17 +40,21 @@ main: kit: entity: search: {
             query: [
               {
                 ex: 100
+                explode: true
                 k: "query"
                 n: "context_length"
-                or: "context_length"
+                or: "contextLength"
                 r: false
+                style: "form"
                 t: "`$NUMBER`"
               }
               {
+                explode: true
                 k: "query"
                 n: "query"
                 or: "query"
                 r: true
+                style: "form"
                 t: "`$STRING`"
               }
             ]
@@ -39,9 +64,12 @@ main: kit: entity: search: {
           q: {
             "$action": "simple"
             exist: [
-              "context_length"
               "query"
             ]
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -56,7 +84,13 @@ main: kit: entity: search: {
             res: "`body`"
           }
         }
+      ]
+    }
+    list: {
+      name: "list"
+      points: [
         {
+          bf: false
           co: {
             id: "POST /search/"
             source: "openapi3"
@@ -64,6 +98,14 @@ main: kit: entity: search: {
           }
           m: "POST"
           o: "/search/"
+          rb: {
+            kind: "json"
+            media: "application/vnd.olrapi.jsonlogic+json"
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
           s: [
             {
               lit: "search"
@@ -76,9 +118,6 @@ main: kit: entity: search: {
         }
       ]
     }
-  }
-
-  fields: {
   }
 
 

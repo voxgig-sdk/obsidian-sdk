@@ -6,40 +6,59 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	sdk "github.com/voxgig-sdk/obsidian-sdk/go"
 )
 
-// Args is the common argument shape for both tools. `entity` selects
-// the SDK entity to operate on; `query` is the optional reqmatch /
-// reqdata map passed through to the SDK. For load, `query` should be
-// `{"id": <value>}`. For list, omit `query` or pass an empty map.
-type Args struct {
-	Entity string         `json:"entity" jsonschema:"active | command | entity1 | mcp | open | search | system | tag | vault"`
-	Query  map[string]any `json:"query,omitempty" jsonschema:"optional match map e.g. {\"id\":1} for load, omit for list"`
+// ListArgs is what an agent sends to obsidian_list.
+type ListArgs struct {
+	Entity string         `json:"entity" jsonschema:"one of: command | search | tag | vault"`
+	Query  map[string]any `json:"query,omitempty" jsonschema:"optional filter map; omit it for the first page"`
+}
+
+// LoadArgs is what an agent sends to obsidian_load.
+type LoadArgs struct {
+	Entity string         `json:"entity" jsonschema:"one of: active | mcp | obsidian_local_rest | openapi | system | vault"`
+	Query  map[string]any `json:"query" jsonschema:"match map naming the record by its identifying fields"`
 }
 
 func registerTools(server *mcp.Server, client *sdk.ObsidianSDK) {
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "obsidian_list",
-		Description: "List records from Obsidian. " +
-			"Args: entity (one of the supported SDK entities), query (optional filter map). " +
-			"Returns the first page of records as JSON.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args Args) (*mcp.CallToolResult, any, error) {
-		return runOp(client, "list", args)
+		Name:        "obsidian_list",
+		Description: "List records from Obsidian. Args: entity, query (optional filter map; omit it for the first page). Returns the first page of records under `items` as JSON.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		InputSchema: entitySchema[ListArgs]("command", "search", "tag", "vault"),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args ListArgs) (*mcp.CallToolResult, any, error) {
+		return runOp(ctx, client, "list", args.Entity, args.Query)
 	})
-
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "obsidian_load",
-		Description: "Load a single record from Obsidian. " +
-			"Args: entity, query ({\"id\":N} required). Returns the record as JSON.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args Args) (*mcp.CallToolResult, any, error) {
-		return runOp(client, "load", args)
+		Name:        "obsidian_load",
+		Description: "Load one record from Obsidian. Args: entity, query (match map naming the record by its identifying fields). Returns the record as JSON.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		InputSchema: entitySchema[LoadArgs]("active", "mcp", "obsidian_local_rest", "openapi", "system", "vault"),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args LoadArgs) (*mcp.CallToolResult, any, error) {
+		return runOp(ctx, client, "load", args.Entity, args.Query)
 	})
 }
 
-func runOp(client *sdk.ObsidianSDK, op string, args Args) (*mcp.CallToolResult, any, error) {
-	ent, err := entityFor(client, args.Entity)
+// entitySchema is the schema inferred from In, its entity limited to the
+// entities the tool serves.
+func entitySchema[In any](names ...string) *jsonschema.Schema {
+	schema, err := jsonschema.For[In](nil)
+	if err != nil {
+		panic(err)
+	}
+	enum := make([]any, len(names))
+	for i, name := range names {
+		enum[i] = name
+	}
+	schema.Properties["entity"].Enum = enum
+	return schema
+}
+
+func runOp(_ context.Context, client *sdk.ObsidianSDK, op string, entity string, input map[string]any) (*mcp.CallToolResult, any, error) {
+	ent, err := entityFor(client, entity)
 	if err != nil {
 		return toolError(err.Error())
 	}
@@ -47,9 +66,17 @@ func runOp(client *sdk.ObsidianSDK, op string, args Args) (*mcp.CallToolResult, 
 	var result any
 	switch op {
 	case "list":
-		result, err = ent.List(args.Query, nil)
+		result, err = ent.List(input, nil)
 	case "load":
-		result, err = ent.Load(args.Query, nil)
+		result, err = ent.Load(input, nil)
+	case "create":
+		result, err = ent.Create(input, nil)
+	case "update":
+		result, err = ent.Update(input, nil)
+	case "patch":
+		result, err = ent.Patch(input, nil)
+	case "remove":
+		result, err = ent.Remove(input, nil)
 	default:
 		return toolError(fmt.Sprintf("unknown op %q", op))
 	}
@@ -61,6 +88,15 @@ func runOp(client *sdk.ObsidianSDK, op string, args Args) (*mcp.CallToolResult, 
 	// plain map[string]any (or []any of maps for list) suitable for
 	// JSON marshalling.
 	data := extractData(result)
+	// MCP requires structuredContent to be an object, so a list is wrapped.
+	switch items := data.(type) {
+	case []any:
+		data = map[string]any{"items": items}
+	case nil:
+		if "list" == op {
+			data = map[string]any{"items": []any{}}
+		}
+	}
 	body, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
 		return toolError(fmt.Sprintf("marshal: %v", err))
@@ -74,18 +110,20 @@ func runOp(client *sdk.ObsidianSDK, op string, args Args) (*mcp.CallToolResult, 
 
 // entityFor dispatches on the lowercase entity name. The generator
 // emits one `case "<name>":` per entity defined in the SDK model.
-func entityFor(client *sdk.ObsidianSDK, name string) (sdk.ObsidianEntity, error) {
+func entityFor(client *sdk.ObsidianSDK, name string) (sdk.ObsidianEntityBase, error) {
 	switch strings.ToLower(name) {
 	case "active":
 		return client.Active(nil), nil
 	case "command":
 		return client.Command(nil), nil
-	case "entity1":
-		return client.Entity1(nil), nil
 	case "mcp":
 		return client.Mcp(nil), nil
+	case "obsidian_local_rest":
+		return client.ObsidianLocalRest(nil), nil
 	case "open":
 		return client.Open(nil), nil
+	case "openapi":
+		return client.Openapi(nil), nil
 	case "search":
 		return client.Search(nil), nil
 	case "system":
@@ -94,7 +132,6 @@ func entityFor(client *sdk.ObsidianSDK, name string) (sdk.ObsidianEntity, error)
 		return client.Tag(nil), nil
 	case "vault":
 		return client.Vault(nil), nil
-
 	}
 	return nil, fmt.Errorf("unknown entity %q", name)
 }
@@ -126,4 +163,9 @@ func toolError(msg string) (*mcp.CallToolResult, any, error) {
 			&mcp.TextContent{Text: msg},
 		},
 	}, nil, nil
+}
+
+// hint is an MCP annotation that defaults to true unless stated.
+func hint(b bool) *bool {
+	return &b
 }

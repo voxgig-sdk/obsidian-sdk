@@ -4,6 +4,36 @@ main: kit: entity: system: {
 
   alias: field: {}
 
+  fields: {
+    authenticated: {
+      h: "Authenticated"
+      n: "authenticated"
+      r: false
+      sh: "Is your current request authenticated?"
+      t: "`$BOOLEAN`"
+    }
+    ok: {
+      h: "Ok"
+      n: "ok"
+      r: false
+      sh: "'OK'"
+      t: "`$STRING`"
+    }
+    service: {
+      h: "Service"
+      n: "service"
+      r: false
+      sh: "'Obsidian Local REST API'"
+      t: "`$STRING`"
+    }
+    versions: {
+      h: "Versions"
+      n: "versions"
+      r: false
+      t: "`$OBJECT`"
+    }
+  }
+
   name: "system"
   op: {
     load: {
@@ -11,35 +41,16 @@ main: kit: entity: system: {
       points: [
         {
           co: {
-            id: "GET /obsidian-local-rest-api.crt"
+            id: "GET /"
             source: "openapi3"
             version: 2
           }
           m: "GET"
-          o: "/obsidian-local-rest-api.crt"
-          s: [
-            {
-              lit: "obsidian-local-rest-api.crt"
-            }
-          ]
-          t: {
-            req: "`reqdata`"
-            res: "`body`"
+          o: "/"
+          rs: {
+            kind: "json"
+            media: "application/json"
           }
-        }
-        {
-          co: {
-            id: "GET /openapi.yaml"
-            source: "openapi3"
-            version: 2
-          }
-          m: "GET"
-          o: "/openapi.yaml"
-          s: [
-            {
-              lit: "openapi.yaml"
-            }
-          ]
           t: {
             req: "`reqdata`"
             res: "`body`"
@@ -47,9 +58,6 @@ main: kit: entity: system: {
         }
       ]
     }
-  }
-
-  fields: {
   }
 
 

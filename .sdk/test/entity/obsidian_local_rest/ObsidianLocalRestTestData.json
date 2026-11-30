@@ -1,0 +1,27 @@
+{
+  "existing": {
+    "obsidian_local_rest": {
+      "OBSIDIAN_LOCAL_REST00": {
+        "id": "OBSIDIAN_LOCAL_REST00"
+      },
+      "OBSIDIAN_LOCAL_REST01": {
+        "id": "OBSIDIAN_LOCAL_REST01"
+      },
+      "OBSIDIAN_LOCAL_REST02": {
+        "id": "OBSIDIAN_LOCAL_REST02"
+      }
+    }
+  },
+  "new": {
+    "obsidian_local_rest": {
+      "obsidian_local_rest_ref01": {}
+    }
+  },
+  "requests": {
+    "GET /obsidian-local-rest-api.crt": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

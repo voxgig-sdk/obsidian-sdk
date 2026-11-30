@@ -1,3 +1,4 @@
+// Package voxgigobsidiansdk: Unofficial generated Go SDK for the Local REST API for Obsidian public API. Not affiliated with or endorsed by the upstream API provider.
 package voxgigobsidiansdk
 
 import (
@@ -13,7 +14,12 @@ type Context = core.Context
 type Utility = core.Utility
 type Feature = core.Feature
 type Entity = core.Entity
-type ObsidianEntity = core.ObsidianEntity
+type ObsidianEntityBase = core.ObsidianEntityBase
+
+// Deprecated: use ObsidianEntityBase.
+type ObsidianEntity = core.ObsidianEntityBase
+
+type StreamItem = core.StreamItem
 type FetcherFunc = core.FetcherFunc
 type Spec = core.Spec
 type Result = core.Result
@@ -47,37 +53,43 @@ func init() {
 	core.NewRetryFeatureFunc = func() core.Feature {
 		return feature.NewRetryFeature()
 	}
+	core.NewStationFeatureFunc = func() core.Feature {
+		return feature.NewStationFeature()
+	}
 	core.NewTestFeatureFunc = func() core.Feature {
 		return feature.NewTestFeature()
 	}
 	core.NewTimeoutFeatureFunc = func() core.Feature {
 		return feature.NewTimeoutFeature()
 	}
-	core.NewActiveEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewActiveEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewActiveEntity(client, entopts)
 	}
-	core.NewCommandEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewCommandEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewCommandEntity(client, entopts)
 	}
-	core.NewEntity1EntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
-		return entity.NewEntity1Entity(client, entopts)
-	}
-	core.NewMcpEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewMcpEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewMcpEntity(client, entopts)
 	}
-	core.NewOpenEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewObsidianLocalRestEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
+		return entity.NewObsidianLocalRestEntity(client, entopts)
+	}
+	core.NewOpenEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewOpenEntity(client, entopts)
 	}
-	core.NewSearchEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewOpenapiEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
+		return entity.NewOpenapiEntity(client, entopts)
+	}
+	core.NewSearchEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewSearchEntity(client, entopts)
 	}
-	core.NewSystemEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewSystemEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewSystemEntity(client, entopts)
 	}
-	core.NewTagEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewTagEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewTagEntity(client, entopts)
 	}
-	core.NewVaultEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntity {
+	core.NewVaultEntityFunc = func(client *core.ObsidianSDK, entopts map[string]any) core.ObsidianEntityBase {
 		return entity.NewVaultEntity(client, entopts)
 	}
 }
@@ -97,8 +109,8 @@ var SharedConfig = core.SharedConfig
 // so these aliases let callers write `sdk.New()` / `sdk.Test()`
 // instead of `sdk.NewObsidianSDK(nil)` / `sdk.TestSDK(nil, nil)`
 // for the common no-options case.
-func New() *ObsidianSDK  { return NewObsidianSDK(nil) }
-func Test() *ObsidianSDK { return TestSDK(nil, nil) }
+func New() (*ObsidianSDK, error) { return NewObsidianSDK(nil) }
+func Test() *ObsidianSDK          { return TestSDK(nil, nil) }
 var NewBaseFeature = feature.NewBaseFeature
 var NewDebugFeature = feature.NewDebugFeature
 var NewIdempotencyFeature = feature.NewIdempotencyFeature
@@ -106,5 +118,6 @@ var NewMetricsFeature = feature.NewMetricsFeature
 var NewPagingFeature = feature.NewPagingFeature
 var NewRatelimitFeature = feature.NewRatelimitFeature
 var NewRetryFeature = feature.NewRetryFeature
+var NewStationFeature = feature.NewStationFeature
 var NewTestFeature = feature.NewTestFeature
 var NewTimeoutFeature = feature.NewTimeoutFeature

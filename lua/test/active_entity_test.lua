@@ -8,6 +8,13 @@ local runner = require("test.runner")
 
 local _test_dir = debug.getinfo(1, "S").source:match("^@(.+/)")  or "./"
 
+-- main.kit.test.live.strict is true (the default is true): a live
+-- request that fails, or a live test missing an input it needs,
+-- fails the test.
+-- An account with no record for a test to read skips it either way.
+local LIVE_STRICT = true
+
+
 describe("ActiveEntity", function()
   it("should create instance", function()
     local testsdk = sdk.test(nil, nil)
@@ -15,55 +22,89 @@ describe("ActiveEntity", function()
     assert.is_not_nil(ent)
   end)
 
+  it("should refuse an invalid request", function()
+    local config = require("config_shared")()
+    if type(config.feature) ~= "table" or config.feature.validate == nil then
+      pending("feature not present in this SDK: validate")
+      return
+    end
+    local client = sdk.test(nil, { feature = { validate = { active = true } } })
+    local _, err = client:Active(nil):load({ ["content"] = 1 }, nil)
+    assert.are.equal("validate_failed", type(err) == "table" and err.code or nil)
+  end)
+
   it("should run basic flow", function()
     local setup = active_basic_setup(nil)
     -- Per-op sdk-test-control.json skip.
     local _live = setup.live or false
-    for _, _op in ipairs({"create", "update", "load", "remove"}) do
+    for _, _op in ipairs({"patch", "load"}) do
       local _should_skip, _reason = runner.is_control_skipped("entityOp", "active." .. _op, _live and "live" or "unit")
       if _should_skip then
         pending(_reason or "skipped via sdk-test-control.json")
         return
       end
     end
-    -- The basic flow consumes synthetic IDs from the fixture. In live mode
-    -- without an *_ENTID env override, those IDs hit the live API and 4xx.
-    if setup.synthetic_only then
-      pending("live entity test uses synthetic IDs from fixture — set OBSIDIAN_TEST_ACTIVE_ENTID JSON to run live")
-      return
-    end
+    if setup.live and os.getenv("VOXGIG_GETONLY_GUARD") == "TRUE" then
+      print("LIVE STEP {\"id\":\"active.patch.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs PATCH /active/\"}")
     local client = setup.client
 
-    -- CREATE
-    local active_ref01_ent = client:Active(nil)
-    local active_ref01_data = helpers.to_map(vs.getprop(
-      vs.getpath(setup.data, "new.active"), "active_ref01"))
+    -- Bootstrap entity data from existing test data.
+    local active_ref01_data_raw = vs.items(helpers.to_map(
+      vs.getpath(setup.data, "existing.active")))
+    local active_ref01_data = nil
+    if #active_ref01_data_raw > 0 then
+      active_ref01_data = helpers.to_map(active_ref01_data_raw[1][2])
+    end
 
-    local active_ref01_data_result, err = active_ref01_ent:create(active_ref01_data, nil)
-    assert.is_nil(err)
-    active_ref01_data = helpers.to_map(type(active_ref01_data_result) == 'table' and active_ref01_data_result.data_get and active_ref01_data_result:data_get() or active_ref01_data_result)
-    assert.is_not_nil(active_ref01_data)
-
-    -- UPDATE
-    local active_ref01_data_up0_up = {
-    }
-
-    local active_ref01_markdef_up0_name = "content"
-    local active_ref01_markdef_up0_value = "Mark01-active_ref01_" .. tostring(setup.now)
-    active_ref01_data_up0_up[active_ref01_markdef_up0_name] = active_ref01_markdef_up0_value
-
-    local active_ref01_resdata_up0_result, err = active_ref01_ent:update(active_ref01_data_up0_up, nil)
-    assert.is_nil(err)
-    local active_ref01_resdata_up0 = helpers.to_map(type(active_ref01_resdata_up0_result) == 'table' and active_ref01_resdata_up0_result.data_get and active_ref01_resdata_up0_result:data_get() or active_ref01_resdata_up0_result)
-    assert.is_not_nil(active_ref01_resdata_up0)
-    assert.are.equal(active_ref01_resdata_up0[active_ref01_markdef_up0_name], active_ref01_markdef_up0_value)
-
+    if setup.live then
+      runner.live_pace()
+    end
     -- LOAD
+    local active_ref01_ent = client:Active(nil)
     local active_ref01_match_dt0 = {}
     local active_ref01_data_dt0_loaded, err = active_ref01_ent:load(active_ref01_match_dt0, nil)
     assert.is_nil(err)
     assert.is_not_nil(active_ref01_data_dt0_loaded)
 
+      return
+    end
+
+    local client = setup.client
+
+    -- Bootstrap entity data from existing test data.
+    local active_ref01_data_raw = vs.items(helpers.to_map(
+      vs.getpath(setup.data, "existing.active")))
+    local active_ref01_data = nil
+    if #active_ref01_data_raw > 0 then
+      active_ref01_data = helpers.to_map(active_ref01_data_raw[1][2])
+    end
+
+    if setup.live then
+      runner.live_pace()
+    end
+    -- PATCH
+    local active_ref01_ent = client:Active(nil)
+    local active_ref01_data_pt0_up = {
+    }
+
+    local active_ref01_markdef_pt0_name = "content"
+    local active_ref01_markdef_pt0_value = "Mark01-active_ref01_" .. tostring(setup.now)
+    active_ref01_data_pt0_up[active_ref01_markdef_pt0_name] = active_ref01_markdef_pt0_value
+
+    local active_ref01_resdata_pt0_result, err = active_ref01_ent:patch(active_ref01_data_pt0_up, nil)
+    assert.is_nil(err)
+    local active_ref01_resdata_pt0 = helpers.to_map(type(active_ref01_resdata_pt0_result) == 'table' and active_ref01_resdata_pt0_result.data_get and active_ref01_resdata_pt0_result:data_get() or active_ref01_resdata_pt0_result)
+    assert.is_not_nil(active_ref01_resdata_pt0)
+    assert.are.equal(active_ref01_resdata_pt0[active_ref01_markdef_pt0_name], active_ref01_markdef_pt0_value)
+
+    if setup.live then
+      runner.live_pace()
+    end
+    -- LOAD
+    local active_ref01_match_dt0 = {}
+    local active_ref01_data_dt0_loaded, err = active_ref01_ent:load(active_ref01_match_dt0, nil)
+    assert.is_nil(err)
+    assert.is_not_nil(active_ref01_data_dt0_loaded)
 
   end)
 end)
@@ -97,9 +138,8 @@ function active_basic_setup(extra)
     }
   )
 
-  -- Detect ENTID env override before envOverride consumes it. When live
-  -- mode is on without a real override, the basic test runs against synthetic
-  -- IDs from the fixture and 4xx's. Surface this so the test can skip.
+  -- Whether *_ENTID supplied the idmap, read before env_override consumes
+  -- it: without it, the ids a live flow binds are the fixture's synthetic ones.
   local entid_env_raw = os.getenv("OBSIDIAN_TEST_ACTIVE_ENTID")
   local idmap_overridden = entid_env_raw ~= nil and entid_env_raw:match("^%s*{") ~= nil
 

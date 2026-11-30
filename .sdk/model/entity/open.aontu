@@ -9,6 +9,7 @@ main: kit: entity: open: {
       h: "Id"
       n: "id"
       r: false
+      syn: true
       t: "`$STRING`"
     }
   }
@@ -41,10 +42,12 @@ main: kit: entity: open: {
             ]
             query: [
               {
+                explode: true
                 k: "query"
                 n: "new_leaf"
-                or: "new_leaf"
+                or: "newLeaf"
                 r: false
+                style: "form"
                 t: "`$BOOLEAN`"
               }
             ]
@@ -54,7 +57,6 @@ main: kit: entity: open: {
           q: {
             exist: [
               "id"
-              "new_leaf"
             ]
           }
           r: {

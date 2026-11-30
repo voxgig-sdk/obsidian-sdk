@@ -4,7 +4,7 @@
 
 The Lua SDK for the Obsidian API — an entity-oriented client using Lua conventions.
 
-It exposes the API as capitalised, semantic **Entities** — e.g. `client:Active()` — each with the same small set of operations (`list`, `load`, `create`, `update`, `remove`, `patch`) instead of raw URL paths and query strings. You call meaning, not endpoints, which keeps the cognitive load low.
+It exposes the API as capitalised, semantic **Entities** — e.g. `client:Active()` — each with operations from one small set (`list`, `load`, `create`, `update`, `patch`, `remove`) instead of raw URL paths and query strings. You call meaning, not endpoints, which keeps the cognitive load low.
 
 > Other languages, the CLI, and MCP server live alongside this one — see
 > the [top-level README](../README.md).
@@ -12,7 +12,7 @@ It exposes the API as capitalised, semantic **Entities** — e.g. `client:Active
 
 ## Install
 This package is not yet published to LuaRocks. Install it from the
-GitHub release tag (`lua/vX.Y.Z`, see [Releases](https://github.com/voxgig-sdk/obsidian-sdk/releases)),
+GitHub release tag (`lua/vX.Y.Z`, see [Tags](https://github.com/voxgig-sdk/obsidian-sdk/tags)),
 or add the source directory to your `LUA_PATH`:
 
 ```bash
@@ -20,10 +20,31 @@ export LUA_PATH="path/to/lua/?.lua;path/to/lua/?/init.lua;;"
 ```
 
 
+### On Windows
+
+The Makefile's `clean` and `publish` recipes run Unix shell commands: on Windows, run
+them from Git Bash or WSL. Its other recipes call the toolchain
+directly and run from any shell, and each one names the command it runs.
+
+## Set up with a coding agent
+
+To add this SDK to a project with a coding agent, paste this prompt into
+the agent in that project:
+
+```text
+Add the Local REST API for Obsidian SDK for Lua to this project.
+Install it from the release tag at https://github.com/voxgig-sdk/obsidian-sdk/tags. Its test client is `sdk.test()`.
+Write one test that builds the test client, which answers from an
+in-memory mock with no network or credentials, calls one entity
+operation and checks the result. Entity operations return the entity,
+not plain data. Run the test until it passes.
+Then show me how to build the live client with my API key.
+```
+
+
 ## Tutorial: your first API call
 
-This tutorial walks through creating a client, listing entities, and
-loading a specific record.
+This tutorial walks through creating a client and loading a specific record.
 
 ### 1. Create a client
 
@@ -35,28 +56,101 @@ local client = sdk.new({
 })
 ```
 
-### 3. Load an active
+### 2. Load an active
+
+`load` returns the entity; `data_get()` reads its record.
 
 ```lua
 local active, err = client:Active():load()
 if err then error(err) end
-print(active)
+for k, val in pairs(active:data_get()) do print(k, val) end
 ```
 
-### 4. Create, update, and remove
+### 3. Create, update, patch, and remove
 
 ```lua
 -- Create
-local created, err = client:Active():create({ destination = {}, operation = "example_operation", target = "example_target", targetType = "example_targetType" })
+local created, err = client:Active():create({ operation = "example_operation", target = "example_target", targetType = "example_targetType" })
 if err then error(err) end
 
 -- Update
-client:Active():update({ content = "example_content", createTargetIfMissing = true })
+client:Active():update({  })
+
+-- Patch — sends only the fields given
+client:Active():patch({ content = "example_content", createTargetIfMissing = true })
 
 -- Remove
 client:Active():remove()
 ```
 
+
+## Use with Station
+
+This SDK ships as a [voxgig/station](https://github.com/voxgig/station)
+plugin: bind it to a local `Station` and outbound configuration,
+credentials, and observability move to one place. The feature is
+present but **off by default** — nothing changes until you bind.
+
+### Declarative: `station.json` + `station.sdk()`
+
+Declare an instance in `station.json` at the repo root (committable —
+names and stores, never values):
+
+```json
+{ "station": 1,
+  "profiles": { "default": {
+    "sdk": { "obsidian": { } } } } }
+```
+
+Then get the client where you need it:
+
+1. `station = Station.open()` — reads and validates `station.json`;
+   constructs nothing.
+2. `client = station.sdk('obsidian')` — built on first ask and cached,
+   so the same name returns the same client.
+
+Loading this package does not register it with the station
+library, so register the factory once at startup —
+`Station.provide('obsidian', ...)`, one line — and every other line of
+configuration stays in `station.json`.
+
+A second instance of the same API is one more key — `"obsidian$test"`
+beside `"obsidian"` — and `station.sdk('obsidian$test')` returns it.
+SDK features are configured in the same file too: fleet-wide, per api,
+or per instance. `station.check()` resolves and constructs every
+active instance without sending a request — run it in CI.
+
+### The secret name derives from the instance
+
+The credential comes from [sekreto](https://github.com/voxgig/sekreto)
+under a name derived from the **instance** name — the instance token
+lowercased, plus `.apikey`. The untagged instance `obsidian` derives
+`obsidian.apikey` — by default the `OBSIDIAN_APIKEY` environment
+variable this README already documents, unchanged. A tagged instance
+derives its own: `obsidian$test` → `obsidian_test.apikey` →
+`OBSIDIAN_TEST_APIKEY` — each instance is a separate credentialed use
+of the API, and its env var is derivable from the name you chose. To
+pin a name instead, set `secret` on the instance block, or at the
+api level for several instances sharing one key. Point a profile at a
+vault later and application code does not change; sekreto's own
+documentation covers the stores. The key stays out of `options()` and
+`prepare()` output; `station.tap(...)` shows live traffic.
+
+### Imperative: `connect()` — the retrofit path
+
+Bind by passing the SDK class to the station:
+
+1. `station = Station.open()` — profile, env, and proxy all defaulted.
+2. `client = station.connect(ObsidianSDK)` — replaces direct
+   construction; `connect(ObsidianSDK, { as: 'test' })` binds
+   a second, tagged instance.
+
+With no `station.json` at all this runs solo with everything
+defaulted — the two-line form is how an existing application starts.
+
+Station failures surface through this SDK's own error path
+(`err.code`, `station_*`); the codes are catalogued in
+[station error codes](https://github.com/voxgig/sdkgen/blob/main/docs/reference/station-errors.md).
 
 ## Error handling
 
@@ -64,7 +158,7 @@ Entity operations return `(value, err)`. Check `err` before using
 the value:
 
 ```lua
-local commands, err = client:Command():list()
+local search_list, err = client:Search():list()
 if err then error(err) end
 ```
 
@@ -72,9 +166,9 @@ if err then error(err) end
 
 ```lua
 local result, err = client:direct({
-  path = "/api/resource/{id}",
-  method = "GET",
-  params = { id = "example_id" },
+  path = "/commands/{commandId}/",
+  method = "POST",
+  params = { commandId = "example_id" },
 })
 if err then error(err) end
 ```
@@ -88,9 +182,9 @@ For endpoints not covered by entity methods:
 
 ```lua
 local result, err = client:direct({
-  path = "/api/resource/{id}",
-  method = "GET",
-  params = { id = "example" },
+  path = "/commands/{commandId}/",
+  method = "POST",
+  params = { commandId = "example" },
 })
 if err then error(err) end
 
@@ -104,9 +198,9 @@ end
 
 ```lua
 local fetchdef, err = client:prepare({
-  path = "/api/resource/{id}",
-  method = "DELETE",
-  params = { id = "example" },
+  path = "/commands/{commandId}/",
+  method = "POST",
+  params = { commandId = "example" },
 })
 if err then error(err) end
 
@@ -122,9 +216,21 @@ Create a mock client for unit testing — no server required:
 ```lua
 local client = sdk.test()
 
-local result, err = client:Command():list()
--- result is the returned data; err is set on failure
+local result, err = client:Search():list()
+-- result is an array of entities, one per mock record; err is set on failure
 ```
+
+### Verify the server over HTTPS
+
+An `https://` request goes through LuaSocket and LuaSec, and the SDK checks
+the server itself before any of the request is sent: its certificate against
+the system's trust store, and its name against the host (an address against
+the certificate's addresses). Nothing turns that off. `SSL_CERT_FILE` or
+`SSL_CERT_DIR` names the trust store, as for OpenSSL; with neither set and no
+system store found, an `https://` request fails rather than going unverified.
+`OBSIDIAN_CA_BUNDLE` names a PEM file of roots added to the store,
+for a local service with its own certificate authority or a self-signed
+certificate. A different policy is a custom fetch function, described next.
 
 ### Use a custom fetch function
 
@@ -159,6 +265,11 @@ OBSIDIAN_TEST_LIVE=TRUE
 OBSIDIAN_APIKEY=<your-key>
 ```
 
+`OBSIDIAN_SERVER_HOST`, `OBSIDIAN_SERVER_PORT`, when set, replace their server variables' defaults.
+Each entity's tests also read `OBSIDIAN_TEST_<ENTITY>_ENTID`, with the
+entity's name in capitals: a JSON object of the ids of existing records, for
+the tests that do not create their own.
+
 Then run:
 
 ```bash
@@ -179,13 +290,16 @@ Creates a new SDK client.
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `server` | `table` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `apikey` | `string` | API key for authentication. |
 | `base` | `string` | Base URL of the API server. |
 | `prefix` | `string` | URL path prefix prepended to all requests. |
 | `suffix` | `string` | URL path suffix appended to all requests. |
+| `headers` | `table` | Headers sent with every request. |
 | `feature` | `table` | Feature activation flags. |
-| `extend` | `table` | Additional Feature instances to load. |
-| `system` | `table` | System overrides (e.g. custom `fetch` function). |
+| `extend` | `table` | Additional feature instances to load. |
+| `system` | `table` | System overrides, such as a custom fetch function. |
+| `tls` | `table` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 ### test
 
@@ -205,9 +319,10 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 | `direct` | `(fetchargs) -> table, err` | Build and send an HTTP request. |
 | `Active` | `(data) -> ActiveEntity` | Create an Active entity instance. |
 | `Command` | `(data) -> CommandEntity` | Create a Command entity instance. |
-| `Entity1` | `(data) -> Entity1Entity` | Create an Entity1 entity instance. |
 | `Mcp` | `(data) -> McpEntity` | Create a Mcp entity instance. |
+| `ObsidianLocalRest` | `(data) -> ObsidianLocalRestEntity` | Create an ObsidianLocalRest entity instance. |
 | `Open` | `(data) -> OpenEntity` | Create an Open entity instance. |
+| `Openapi` | `(data) -> OpenapiEntity` | Create an Openapi entity instance. |
 | `Search` | `(data) -> SearchEntity` | Create a Search entity instance. |
 | `System` | `(data) -> SystemEntity` | Create a System entity instance. |
 | `Tag` | `(data) -> TagEntity` | Create a Tag entity instance. |
@@ -215,15 +330,16 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 
 ### Entity interface
 
-All entities share the same interface.
+Each entity has only the operations its model declares; see its section below.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `load` | `(reqmatch, ctrl) -> any, err` | Load a single entity by match criteria. |
-| `list` | `(reqmatch, ctrl) -> any, err` | List entities matching the criteria. |
-| `create` | `(reqdata, ctrl) -> any, err` | Create a new entity. |
-| `update` | `(reqdata, ctrl) -> any, err` | Update an existing entity. |
-| `remove` | `(reqmatch, ctrl) -> any, err` | Remove an entity. |
+| `load` | `(reqmatch, ctrl) -> any, err` | Load a single entity by match criteria, and return it. |
+| `list` | `(reqmatch, ctrl) -> any, err` | List entities matching the criteria, one per record. |
+| `create` | `(reqdata, ctrl) -> any, err` | Create a new entity, and return it. |
+| `update` | `(reqdata, ctrl) -> any, err` | Update an existing entity, and return it. |
+| `patch` | `(reqdata, ctrl) -> any, err` | Change part of an existing entity, and return it. |
+| `remove` | `(reqmatch, ctrl) -> any, err` | Remove an entity, and return it marked as deleted. |
 | `data_get` | `() -> table` | Get entity data. |
 | `data_set` | `(data)` | Set entity data. |
 | `match_get` | `() -> table` | Get entity match criteria. |
@@ -233,19 +349,19 @@ All entities share the same interface.
 
 ### Result shape
 
-Entity operations return `(value, err)`. The `value` is the operation's
-data **directly** — there is no wrapper:
+Entity operations return `(value, err)`. The `value` is the entity
+itself — there is no wrapper:
 
 | Operation | `value` |
 | --- | --- |
-| `load` / `create` / `update` / `remove` | the entity record (a `table`) |
-| `list` | an array (`table`) of entity records |
+| `load` / `create` / `update` / `patch` / `remove` | the entity, whose `data_get()` reads its record (a `table`) |
+| `list` | an array (`table`) of entities, one per record |
 
 Check `err` first (it is non-`nil` on failure), then use `value`:
 
     local active, err = client:Active():load()
     if err then error(err) end
-    -- active is the loaded record
+    -- active is the loaded entity
 
 Only `direct()` returns a response envelope — a `table` with `ok`,
 `status`, `headers`, and `data` keys.
@@ -265,10 +381,10 @@ Only `direct()` returns a response envelope — a `table` with `ok`,
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, Load, Patch, Remove, Update.
+Operations: load, create, update, patch, remove.
 
 API path: `/active/`
 
@@ -279,20 +395,9 @@ API path: `/active/`
 | `id` |  |
 | `name` |  |
 
-Operations: Create, List.
+Operations: list, create.
 
-API path: `/commands/{commandId}/`
-
-#### Entity1
-
-| Field | Description |
-| --- | --- |
-| `obsidian` | Obsidian plugin API version |
-| `self` | Plugin version. |
-
-Operations: Load.
-
-API path: `/`
+API path: `/commands/`
 
 #### Mcp
 
@@ -303,9 +408,16 @@ API path: `/`
 | `method` | MCP method to invoke. |
 | `params` | Method-specific parameters. |
 
-Operations: Create, Load.
+Operations: load, create.
 
 API path: `/mcp/`
+
+#### ObsidianLocalRest
+
+
+Operations: load.
+
+API path: `/obsidian-local-rest-api.crt`
 
 #### Open
 
@@ -313,27 +425,40 @@ API path: `/mcp/`
 | --- | --- |
 | `id` |  |
 
-Operations: Create.
+Operations: create.
 
 API path: `/open/{filename}`
+
+#### Openapi
+
+
+Operations: load.
+
+API path: `/openapi.yaml`
 
 #### Search
 
 | Field | Description |
 | --- | --- |
+| `filename` | Path to the matching file |
+| `result` |  |
 
-Operations: Create.
+Operations: list.
 
-API path: `/search/simple/`
+API path: `/search/`
 
 #### System
 
 | Field | Description |
 | --- | --- |
+| `authenticated` | Is your current request authenticated? |
+| `ok` | 'OK' |
+| `service` | 'Obsidian Local REST API' |
+| `versions` |  |
 
-Operations: Load.
+Operations: load.
 
-API path: `/obsidian-local-rest-api.crt`
+API path: `/`
 
 #### Tag
 
@@ -342,7 +467,7 @@ API path: `/obsidian-local-rest-api.crt`
 | `count` | Number of times this tag is used across the vault. |
 | `name` | Tag name without the leading `#`. |
 
-Operations: List.
+Operations: list.
 
 API path: `/tags/`
 
@@ -361,12 +486,12 @@ API path: `/tags/`
 | `scope` | Which part of the target the operation acts on (default `content`). |
 | `target` | The node to edit. |
 | `targetType` | The kind of node to edit. |
-| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
-Operations: Create, List, Load, Patch, Remove, Update.
+Operations: list, load, create, update, patch, remove.
 
-API path: `/vault/{filename}`
+API path: `/vault/`
 
 
 
@@ -381,10 +506,11 @@ Create an instance: `local active = client:Active(nil)`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
-| `remove(match)` | Remove the matching entity. |
+| `create(data)` | Create a new entity with the given data. |
 | `update(data)` | Update an existing entity. |
+| `patch(data)` | Change part of an existing entity. |
+| `remove(match)` | Remove the matching entity. |
 
 #### Fields
 
@@ -399,7 +525,7 @@ Create an instance: `local active = client:Active(nil)`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -412,7 +538,6 @@ local active, err = client:Active():load()
 
 ```lua
 local active, err = client:Active():create({
-  destination = {}, -- table
   operation = "example_operation", -- string
   target = "example_target", -- any
   targetType = "example_targetType", -- string
@@ -428,8 +553,8 @@ Create an instance: `local command = client:Command(nil)`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list(match)` | List entities matching the criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -441,7 +566,7 @@ Create an instance: `local command = client:Command(nil)`
 #### Example: List
 
 ```lua
-local commands, err = client:Command():list()
+local command_list, err = client:Command():list()
 ```
 
 #### Example: Create
@@ -453,30 +578,6 @@ local command, err = client:Command():create({
 ```
 
 
-### Entity1
-
-Create an instance: `local entity1 = client:Entity1(nil)`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `load(match)` | Load a single entity by match criteria. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `obsidian` | `string` | Obsidian plugin API version |
-| `self` | `string` | Plugin version. |
-
-#### Example: Load
-
-```lua
-local entity1, err = client:Entity1():load()
-```
-
-
 ### Mcp
 
 Create an instance: `local mcp = client:Mcp(nil)`
@@ -485,8 +586,8 @@ Create an instance: `local mcp = client:Mcp(nil)`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `load(match)` | Load a single entity by match criteria. |
+| `create(data)` | Create a new entity with the given data. |
 
 #### Fields
 
@@ -510,6 +611,23 @@ local mcp, err = client:Mcp():create({
   jsonrpc = "example_jsonrpc", -- string
   method = "example_method", -- string
 })
+```
+
+
+### ObsidianLocalRest
+
+Create an instance: `local obsidian_local_rest = client:ObsidianLocalRest(nil)`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```lua
+local obsidian_local_rest, err = client:ObsidianLocalRest():load()
 ```
 
 
@@ -538,6 +656,23 @@ local open, err = client:Open():create({
 ```
 
 
+### Openapi
+
+Create an instance: `local openapi = client:Openapi(nil)`
+
+#### Operations
+
+| Method | Description |
+| --- | --- |
+| `load(match)` | Load a single entity by match criteria. |
+
+#### Example: Load
+
+```lua
+local openapi, err = client:Openapi():load()
+```
+
+
 ### Search
 
 Create an instance: `local search = client:Search(nil)`
@@ -546,13 +681,19 @@ Create an instance: `local search = client:Search(nil)`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
+| `list(match)` | List entities matching the criteria. |
 
-#### Example: Create
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filename` | `string` | Path to the matching file |
+| `result` | `any` |  |
+
+#### Example: List
 
 ```lua
-local search, err = client:Search():create({
-})
+local search_list, err = client:Search():list()
 ```
 
 
@@ -565,6 +706,15 @@ Create an instance: `local system = client:System(nil)`
 | Method | Description |
 | --- | --- |
 | `load(match)` | Load a single entity by match criteria. |
+
+#### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `authenticated` | `boolean` | Is your current request authenticated? |
+| `ok` | `string` | 'OK' |
+| `service` | `string` | 'Obsidian Local REST API' |
+| `versions` | `table` |  |
 
 #### Example: Load
 
@@ -593,7 +743,7 @@ Create an instance: `local tag = client:Tag(nil)`
 #### Example: List
 
 ```lua
-local tags, err = client:Tag():list()
+local tag_list, err = client:Tag():list()
 ```
 
 
@@ -605,11 +755,12 @@ Create an instance: `local vault = client:Vault(nil)`
 
 | Method | Description |
 | --- | --- |
-| `create(data)` | Create a new entity with the given data. |
 | `list(match)` | List entities matching the criteria. |
 | `load(match)` | Load a single entity by match criteria. |
-| `remove(match)` | Remove the matching entity. |
+| `create(data)` | Create a new entity with the given data. |
 | `update(data)` | Update an existing entity. |
+| `patch(data)` | Change part of an existing entity. |
+| `remove(match)` | Remove the matching entity. |
 
 #### Fields
 
@@ -626,7 +777,7 @@ Create an instance: `local vault = client:Vault(nil)`
 | `scope` | `string` | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | The node to edit. |
 | `targetType` | `string` | The kind of node to edit. |
-| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 #### Example: Load
@@ -638,7 +789,7 @@ local vault, err = client:Vault():load({ id = "vault_id" })
 #### Example: List
 
 ```lua
-local vaults, err = client:Vault():list()
+local vault_list, err = client:Vault():list()
 ```
 
 #### Example: Create
@@ -646,7 +797,6 @@ local vaults, err = client:Vault():list()
 ```lua
 local vault, err = client:Vault():create({
   id = "example_id", -- string
-  destination = {}, -- table
   operation = "example_operation", -- string
   target = "example_target", -- any
   targetType = "example_targetType", -- string
@@ -655,12 +805,11 @@ local vault, err = client:Vault():create({
 
 ## Features
 
-This SDK ships 8 optional features. Each is **inactive until you
-switch it on**, so an SDK you have not configured behaves exactly as if none of
-them existed — no retries, no cache, no logging, no measurable overhead.
+This SDK ships 9 optional features.
+Each is **inactive until you switch it on**, so an SDK you have not
+configured behaves exactly as if none of them existed, with no measurable overhead.
 
-Activate a feature by name in the client options, alongside the options shown
-above:
+Activate a feature by name in the `feature` client option:
 
 | Feature | What it does |
 |---|---|
@@ -670,10 +819,11 @@ above:
 | [`paging`](#paging) | Paging |
 | [`ratelimit`](#ratelimit) | Rate limiting |
 | [`retry`](#retry) | Retry |
+| [`station`](#station) | Station control surface binding for outbound integrations |
 | [`test`](#test) | Test transport |
 | [`timeout`](#timeout) | Timeout |
 
-> **Order matters for `ratelimit`, `retry`, `timeout`.** These wrap the
+> **Order matters for `ratelimit`, `retry`, `station`, `timeout`.** These wrap the
 > transport, so each one wraps whatever is already installed: the order you
 > activate them in IS the nesting order. Activating them as an ordered list
 > rather than a map is what fixes that order.
@@ -688,6 +838,11 @@ Debug capture.
 | `max` | `100` |
 | `redact` | `['authorization', 'cookie', 'set-cookie', 'api-key', 'apikey', 'x-api-key', 'idempotency-key']` |
 
+| Option | Type |
+|---|---|
+| `now` | function |
+| `onEntry` | function |
+
 Set `feature.debug.active` to enable it, then override any of the options above.
 
 ### idempotency
@@ -701,6 +856,10 @@ Idempotency.
 | `methods` | `['POST', 'PUT', 'PATCH', 'DELETE']` |
 | `ops` | `['create', 'update', 'remove']` |
 
+| Option | Type |
+|---|---|
+| `keygen` | function |
+
 Set `feature.idempotency.active` to enable it, then override any of the options above.
 
 ### metrics
@@ -710,6 +869,11 @@ Metrics.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `now` | function |
+| `sink` | function |
 
 Set `feature.metrics.active` to enable it, then override any of the options above.
 
@@ -724,8 +888,14 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
+
+| Option | Type |
+|---|---|
+| `limit` | number |
+| `ops` | list |
 
 Set `feature.paging.active` to enable it, then override any of the options above.
 
@@ -736,8 +906,13 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
+
+| Option | Type |
+|---|---|
+| `burst` | number |
+| `now` | function |
+| `sleep` | function |
 
 Set `feature.ratelimit.active` to enable it, then override any of the options above.
 
@@ -758,9 +933,41 @@ Retry.
 | `retries` | `2` |
 | `statuses` | `[408, 425, 429, 500, 502, 503, 504]` |
 
+| Option | Type |
+|---|---|
+| `jitter` | boolean |
+| `sleep` | function |
+
 Set `feature.retry.active` to enable it, then override any of the options above.
 
 `retry` wraps the transport, so its position among the other
+transport features decides what it sees. A feature activated later wraps one
+activated earlier.
+
+### station
+
+Station control surface binding for outbound integrations.
+
+| Option | Default |
+|---|---|
+| `active` | `false` |
+| `capture` | `'meta'` |
+| `fromEnv` | `true` |
+| `instance` | `''` |
+| `profile` | `''` |
+| `register` | `true` |
+| `secret` | `''` |
+| `url` | `''` |
+
+| Option | Type |
+|---|---|
+| `as` | string |
+| `calleropts` | map |
+| `station` | any |
+
+Set `feature.station.active` to enable it, then override any of the options above.
+
+`station` wraps the transport, so its position among the other
 transport features decides what it sees. A feature activated later wraps one
 activated earlier.
 
@@ -771,6 +978,11 @@ Test transport.
 | Option | Default |
 |---|---|
 | `active` | `false` |
+
+| Option | Type |
+|---|---|
+| `entity` | map |
+| `net` | map |
 
 Set `feature.test.active` to enable it, then override any of the options above.
 
@@ -783,6 +995,12 @@ Timeout.
 | `active` | `false` |
 | `ms` | `30000` |
 
+| Option | Type |
+|---|---|
+| `clearTimer` | function |
+| `now` | function |
+| `setTimer` | function |
+
 Set `feature.timeout.active` to enable it, then override any of the options above.
 
 `timeout` wraps the transport, so its position among the other
@@ -792,7 +1010,7 @@ activated earlier.
 
 ## Open types
 
-2 fields are carried as open values rather than typed structures.
+3 fields are carried as open values rather than typed structures.
 This follows from the API definition, not from a gap in this SDK: the
 definition describes them with untagged unions —
 `oneOf`/`anyOf` branches with no `discriminator` — so it never states which
@@ -802,6 +1020,7 @@ guarantee.
 
 | Entity | Field | Variants | Nesting |
 | --- | --- | --- | --- |
+| `search` | `result` | 5 | 0 levels |
 | `active` | `destination` | 3 | 2 levels |
 | `vault` | `destination` | 3 | 2 levels |
 
@@ -824,16 +1043,12 @@ feature hook before executing:
 PrePoint → PreSpec → PreRequest → PreResponse → PreResult → PreDone
 ```
 
-- **PrePoint**: Resolves which API endpoint to call based on the
-  operation name and entity configuration.
-- **PreSpec**: Builds the HTTP spec — URL, method, headers, body —
-  from the resolved point and the caller's parameters.
-- **PreRequest**: Sends the HTTP request. Features can intercept here
-  to replace the transport (as TestFeature does with mocks).
+- **PrePoint**: Resolves which API endpoint to call based on the operation name and entity configuration.
+- **PreSpec**: Builds the HTTP spec — URL, method, headers, body — from the resolved point and the caller's parameters.
+- **PreRequest**: Sends the HTTP request. Features can intercept here to replace the transport.
 - **PreResponse**: Parses the raw HTTP response.
 - **PreResult**: Extracts the business data from the parsed response.
-- **PreDone**: Final stage before returning to the caller. Entity
-  state (match, data) is updated here.
+- **PreDone**: Final stage before returning to the caller. Entity state (match, data) is updated here.
 
 If any stage errors, the pipeline short-circuits and the error surfaces
 to the caller — see [Error handling](#error-handling) for how that looks
@@ -853,6 +1068,7 @@ The SDK ships with built-in features:
 - **PagingFeature**: Paging
 - **RatelimitFeature**: Rate limiting
 - **RetryFeature**: Retry
+- **StationFeature**: Station control surface binding for outbound integrations
 - **TestFeature**: Test transport
 - **TimeoutFeature**: Timeout
 
@@ -863,8 +1079,10 @@ were added, so later features can override earlier ones.
 
 The Lua SDK uses plain Lua tables throughout rather than typed
 objects. This mirrors the dynamic nature of the API and keeps the
-SDK flexible — no code generation is needed when the API schema
-changes.
+SDK flexible: code that works with the tables needs no regeneration
+when the API schema changes. The typed models in
+`obsidian_types.lua` follow the schema only when the SDK is
+regenerated.
 
 Use `helpers.to_map()` to safely validate that a value is a table.
 
@@ -878,7 +1096,7 @@ lua/
 ├── features.lua             -- Feature factory
 ├── core/                    -- Core types and context
 ├── entity/                  -- Entity implementations
-├── feature/                 -- Built-in features (Base, Test, Log)
+├── feature/                 -- Feature implementations
 ├── utility/                 -- Utility functions and struct library
 └── test/                    -- Test suites
 ```
@@ -893,11 +1111,11 @@ Entity instances are stateful. After a successful `list`, the entity
 stores the returned data and match criteria internally.
 
 ```lua
-local command = client:Command()
-command:list()
+local search = client:Search()
+search:list()
 
--- command:data_get() now returns the command data from the last list
--- command:match_get() returns the last match criteria
+-- search:data_get() now returns the search data from the last list
+-- search:match_get() returns the last match criteria
 ```
 
 Call `make()` to create a fresh instance with the same configuration
@@ -906,7 +1124,8 @@ but no stored state.
 ### Direct vs entity access
 
 The entity interface handles URL construction, parameter placement,
-and response parsing automatically. Use it for standard CRUD operations.
+and response parsing automatically. Use it for the operations each
+entity declares.
 
 `direct()` gives full control over the HTTP request. Use it for
 non-standard endpoints, bulk operations, or any path not modelled as

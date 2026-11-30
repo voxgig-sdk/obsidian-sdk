@@ -6,6 +6,7 @@ import { MetricsFeature } from './feature/metrics/MetricsFeature'
 import { PagingFeature } from './feature/paging/PagingFeature'
 import { RatelimitFeature } from './feature/ratelimit/RatelimitFeature'
 import { RetryFeature } from './feature/retry/RetryFeature'
+import { StationFeature } from './feature/station/StationFeature'
 import { TestFeature } from './feature/test/TestFeature'
 import { TimeoutFeature } from './feature/timeout/TimeoutFeature'
 
@@ -18,6 +19,7 @@ const FEATURE_CLASS: Record<string, typeof BaseFeature> = {
  paging: PagingFeature,
  ratelimit: RatelimitFeature,
  retry: RetryFeature,
+ station: StationFeature,
  test: TestFeature,
  timeout: TimeoutFeature,
 
@@ -73,7 +75,7 @@ class Config {
         "now": "`$FUNCTION`",
         "onEntry": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "none"
     },
  idempotency:     {
@@ -95,7 +97,7 @@ class Config {
       "optspec": {
         "keygen": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "none"
     },
  metrics:     {
@@ -103,9 +105,10 @@ class Config {
         "active": false
       },
       "optspec": {
-        "now": "`$FUNCTION`"
+        "now": "`$FUNCTION`",
+        "sink": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "none"
     },
  paging:     {
@@ -115,6 +118,7 @@ class Config {
         "cursorParam": "cursor",
         "firstVar": "first",
         "limitParam": "limit",
+        "next": "auto",
         "pageParam": "page",
         "startPage": 1
       },
@@ -122,20 +126,20 @@ class Config {
         "limit": "`$NUMBER`",
         "ops": "`$LIST`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "none"
     },
  ratelimit:     {
       "options": {
         "active": false,
-        "burst": 5,
         "rate": 5
       },
       "optspec": {
+        "burst": "`$NUMBER`",
         "now": "`$FUNCTION`",
         "sleep": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "wrap"
     },
  retry:     {
@@ -159,7 +163,26 @@ class Config {
         "jitter": "`$BOOLEAN`",
         "sleep": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
+      "transport": "wrap"
+    },
+ station:     {
+      "options": {
+        "active": false,
+        "capture": "meta",
+        "fromEnv": true,
+        "instance": "",
+        "profile": "",
+        "register": true,
+        "secret": "",
+        "url": ""
+      },
+      "optspec": {
+        "as": "`$STRING`",
+        "calleropts": "`$MAP`",
+        "station": "`$ANY`"
+      },
+      "strict": true,
       "transport": "wrap"
     },
  test:     {
@@ -170,7 +193,7 @@ class Config {
         "entity": "`$MAP`",
         "net": "`$MAP`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "base"
     },
  timeout:     {
@@ -180,9 +203,10 @@ class Config {
       },
       "optspec": {
         "clearTimer": "`$FUNCTION`",
+        "now": "`$FUNCTION`",
         "setTimer": "`$FUNCTION`"
       },
-      "strict": false,
+      "strict": true,
       "transport": "wrap"
     },
 
@@ -213,13 +237,16 @@ class Config {
         command: {
         },
   
-        entity1: {
-        },
-  
         mcp: {
         },
   
+        obsidian_local_rest: {
+        },
+  
         open: {
+        },
+  
+        openapi: {
         },
   
         search: {
@@ -257,7 +284,6 @@ class Config {
           "name": "destination",
           "title": "Destination",
           "type": "`$OBJECT`",
-          "req": true,
           "short": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented."
         },
         {
@@ -303,7 +329,7 @@ class Config {
           "name": "value",
           "title": "Value",
           "type": "`$ANY`",
-          "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…"
+          "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…"
         },
         {
           "name": "within",
@@ -339,33 +365,35 @@ class Config {
                 "header": [
                   {
                     "name": "create_target_if_missing",
-                    "orig": "create_target_if_missing",
+                    "orig": "Create-Target-If-Missing",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "create_target_if_missing",
-                  "markdown_patch_version",
-                  "reject_if_content_preexist"
-                ]
+              "select": {},
+              "body": {
+                "kind": "raw",
+                "media": "text/markdown"
+              },
+              "response": {
+                "kind": "raw",
+                "media": "text/markdown"
               }
             }
           ]
@@ -395,25 +423,42 @@ class Config {
                 "header": [
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "target_scope",
-                    "orig": "target_scope",
+                    "orig": "Target-Scope",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "content"
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "markdown_patch_version",
-                  "target_scope"
-                ]
+              "select": {},
+              "response": {
+                "alternatives": [
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.document-map+json"
+                  },
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.note+json"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/html"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
               }
             }
           ]
@@ -455,83 +500,88 @@ class Config {
                 "header": [
                   {
                     "name": "create_target_if_missing",
-                    "orig": "create_target_if_missing",
+                    "orig": "Create-Target-If-Missing",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "destination",
-                    "orig": "destination",
+                    "orig": "Destination",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "if_match",
-                    "orig": "if_match",
+                    "orig": "If-Match",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "operation",
-                    "orig": "operation",
+                    "orig": "Operation",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "target",
-                    "orig": "target",
+                    "orig": "Target",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "target_scope",
-                    "orig": "target_scope",
+                    "orig": "Target-Scope",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "content"
                   },
                   {
                     "name": "target_type",
-                    "orig": "target_type",
+                    "orig": "Target-Type",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "within",
-                    "orig": "within",
+                    "orig": "Within",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "create_target_if_missing",
-                  "destination",
-                  "if_match",
-                  "markdown_patch_version",
-                  "operation",
-                  "reject_if_content_preexist",
-                  "target",
-                  "target_scope",
-                  "target_type",
-                  "within"
-                ]
+              "select": {},
+              "body": {
+                "alternatives": [
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.patch-instruction+json"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
               }
             }
           ]
@@ -568,11 +618,7 @@ class Config {
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "permanent"
-                ]
-              }
+              "select": {}
             }
           ]
         },
@@ -601,25 +647,34 @@ class Config {
                 "header": [
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "markdown_patch_version",
-                  "reject_if_content_preexist"
-                ]
+              "select": {},
+              "body": {
+                "alternatives": [
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
+              },
+              "response": {
+                "kind": "raw",
+                "media": "text/markdown"
               }
             }
           ]
@@ -681,7 +736,7 @@ class Config {
                 "params": [
                   {
                     "name": "id",
-                    "orig": "command_id",
+                    "orig": "commandId",
                     "type": "`$STRING`",
                     "kind": "param",
                     "reqd": true
@@ -718,49 +773,11 @@ class Config {
                 "res": "`body.commands`"
               },
               "args": {},
-              "select": {}
-            }
-          ]
-        }
-      },
-      "relations": {
-        "ancestors": []
-      }
-    },
-    "entity1": {
-      "fields": [
-        {
-          "name": "obsidian",
-          "title": "Obsidian",
-          "type": "`$STRING`",
-          "short": "Obsidian plugin API version"
-        },
-        {
-          "name": "self",
-          "title": "Self",
-          "type": "`$STRING`",
-          "short": "Plugin version."
-        }
-      ],
-      "name": "entity1",
-      "op": {
-        "load": {
-          "input": "data",
-          "name": "load",
-          "points": [
-            {
-              "kind": "http",
-              "method": "GET",
-              "orig": "/",
-              "segments": [],
-              "parts": [],
-              "rename": {},
-              "transform": {
-                "req": "`reqdata`",
-                "res": "`body.versions`"
-              },
-              "args": {},
-              "select": {}
+              "select": {},
+              "response": {
+                "kind": "json",
+                "media": "application/json"
+              }
             }
           ]
         }
@@ -829,24 +846,19 @@ class Config {
                 "header": [
                   {
                     "name": "mcp_protocol_version",
-                    "orig": "mcp_protocol_version",
+                    "orig": "MCP-Protocol-Version",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "mcp_session_id",
-                    "orig": "mcp_session_id",
+                    "orig": "Mcp-Session-Id",
                     "type": "`$STRING`",
                     "kind": "header"
                   }
                 ]
               },
-              "select": {
-                "exist": [
-                  "mcp_protocol_version",
-                  "mcp_session_id"
-                ]
-              }
+              "select": {}
             }
           ]
         },
@@ -875,13 +887,13 @@ class Config {
                 "header": [
                   {
                     "name": "mcp_protocol_version",
-                    "orig": "mcp_protocol_version",
+                    "orig": "MCP-Protocol-Version",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "mcp_session_id",
-                    "orig": "mcp_session_id",
+                    "orig": "Mcp-Session-Id",
                     "type": "`$STRING`",
                     "kind": "header",
                     "reqd": true
@@ -890,10 +902,48 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "mcp_protocol_version",
                   "mcp_session_id"
                 ]
+              },
+              "response": {
+                "kind": "raw",
+                "media": "text/event-stream"
               }
+            }
+          ]
+        }
+      },
+      "relations": {
+        "ancestors": []
+      }
+    },
+    "obsidian_local_rest": {
+      "fields": [],
+      "name": "obsidian_local_rest",
+      "op": {
+        "load": {
+          "input": "data",
+          "name": "load",
+          "points": [
+            {
+              "kind": "http",
+              "method": "GET",
+              "orig": "/obsidian-local-rest-api.crt",
+              "segments": [
+                {
+                  "lit": "obsidian-local-rest-api.crt"
+                }
+              ],
+              "parts": [
+                "obsidian-local-rest-api.crt"
+              ],
+              "rename": {},
+              "transform": {
+                "req": "`reqdata`",
+                "res": "`body`"
+              },
+              "args": {},
+              "select": {}
             }
           ]
         }
@@ -958,7 +1008,7 @@ class Config {
                 "query": [
                   {
                     "name": "new_leaf",
-                    "orig": "new_leaf",
+                    "orig": "newLeaf",
                     "type": "`$BOOLEAN`",
                     "kind": "query"
                   }
@@ -966,8 +1016,7 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "id",
-                  "new_leaf"
+                  "id"
                 ]
               }
             }
@@ -978,8 +1027,57 @@ class Config {
         "ancestors": []
       }
     },
-    "search": {
+    "openapi": {
       "fields": [],
+      "name": "openapi",
+      "op": {
+        "load": {
+          "input": "data",
+          "name": "load",
+          "points": [
+            {
+              "kind": "http",
+              "method": "GET",
+              "orig": "/openapi.yaml",
+              "segments": [
+                {
+                  "lit": "openapi.yaml"
+                }
+              ],
+              "parts": [
+                "openapi.yaml"
+              ],
+              "rename": {},
+              "transform": {
+                "req": "`reqdata`",
+                "res": "`body`"
+              },
+              "args": {},
+              "select": {}
+            }
+          ]
+        }
+      },
+      "relations": {
+        "ancestors": []
+      }
+    },
+    "search": {
+      "fields": [
+        {
+          "name": "filename",
+          "title": "Filename",
+          "type": "`$STRING`",
+          "req": true,
+          "short": "Path to the matching file"
+        },
+        {
+          "name": "result",
+          "title": "Result",
+          "type": "`$ANY`",
+          "req": true
+        }
+      ],
       "name": "search",
       "op": {
         "create": {
@@ -1011,7 +1109,7 @@ class Config {
                 "query": [
                   {
                     "name": "context_length",
-                    "orig": "context_length",
+                    "orig": "contextLength",
                     "type": "`$NUMBER`",
                     "kind": "query",
                     "example": 100
@@ -1028,11 +1126,20 @@ class Config {
               "select": {
                 "$action": "simple",
                 "exist": [
-                  "context_length",
                   "query"
                 ]
+              },
+              "response": {
+                "kind": "json",
+                "media": "application/json"
               }
-            },
+            }
+          ]
+        },
+        "list": {
+          "input": "data",
+          "name": "list",
+          "points": [
             {
               "kind": "http",
               "method": "POST",
@@ -1051,7 +1158,15 @@ class Config {
                 "res": "`body`"
               },
               "args": {},
-              "select": {}
+              "select": {},
+              "body": {
+                "kind": "json",
+                "media": "application/vnd.olrapi.jsonlogic+json"
+              },
+              "response": {
+                "kind": "json",
+                "media": "application/json"
+              }
             }
           ]
         }
@@ -1061,7 +1176,31 @@ class Config {
       }
     },
     "system": {
-      "fields": [],
+      "fields": [
+        {
+          "name": "authenticated",
+          "title": "Authenticated",
+          "type": "`$BOOLEAN`",
+          "short": "Is your current request authenticated?"
+        },
+        {
+          "name": "ok",
+          "title": "Ok",
+          "type": "`$STRING`",
+          "short": "'OK'"
+        },
+        {
+          "name": "service",
+          "title": "Service",
+          "type": "`$STRING`",
+          "short": "'Obsidian Local REST API'"
+        },
+        {
+          "name": "versions",
+          "title": "Versions",
+          "type": "`$OBJECT`"
+        }
+      ],
       "name": "system",
       "op": {
         "load": {
@@ -1071,42 +1210,20 @@ class Config {
             {
               "kind": "http",
               "method": "GET",
-              "orig": "/obsidian-local-rest-api.crt",
-              "segments": [
-                {
-                  "lit": "obsidian-local-rest-api.crt"
-                }
-              ],
-              "parts": [
-                "obsidian-local-rest-api.crt"
-              ],
+              "orig": "/",
+              "segments": [],
+              "parts": [],
               "rename": {},
               "transform": {
                 "req": "`reqdata`",
                 "res": "`body`"
               },
               "args": {},
-              "select": {}
-            },
-            {
-              "kind": "http",
-              "method": "GET",
-              "orig": "/openapi.yaml",
-              "segments": [
-                {
-                  "lit": "openapi.yaml"
-                }
-              ],
-              "parts": [
-                "openapi.yaml"
-              ],
-              "rename": {},
-              "transform": {
-                "req": "`reqdata`",
-                "res": "`body`"
-              },
-              "args": {},
-              "select": {}
+              "select": {},
+              "response": {
+                "kind": "json",
+                "media": "application/json"
+              }
             }
           ]
         }
@@ -1154,7 +1271,11 @@ class Config {
                 "res": "`body.tags`"
               },
               "args": {},
-              "select": {}
+              "select": {},
+              "response": {
+                "kind": "json",
+                "media": "application/json"
+              }
             }
           ]
         }
@@ -1181,7 +1302,6 @@ class Config {
           "name": "destination",
           "title": "Destination",
           "type": "`$OBJECT`",
-          "req": true,
           "short": "For a heading move (operation `replace`, scope `parent`): where the section is re-parented."
         },
         {
@@ -1237,7 +1357,7 @@ class Config {
           "name": "value",
           "title": "Value",
           "type": "`$ANY`",
-          "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…"
+          "short": "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…"
         },
         {
           "name": "within",
@@ -1285,21 +1405,21 @@ class Config {
                 "header": [
                   {
                     "name": "create_target_if_missing",
-                    "orig": "create_target_if_missing",
+                    "orig": "Create-Target-If-Missing",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
@@ -1317,11 +1437,16 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "create_target_if_missing",
-                  "id",
-                  "markdown_patch_version",
-                  "reject_if_content_preexist"
+                  "id"
                 ]
+              },
+              "body": {
+                "kind": "raw",
+                "media": "text/markdown"
+              },
+              "response": {
+                "kind": "raw",
+                "media": "text/markdown"
               }
             }
           ]
@@ -1348,7 +1473,11 @@ class Config {
                 "res": "`body.files`"
               },
               "args": {},
-              "select": {}
+              "select": {},
+              "response": {
+                "kind": "json",
+                "media": "application/json"
+              }
             }
           ]
         },
@@ -1385,14 +1514,14 @@ class Config {
                 "header": [
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "target_scope",
-                    "orig": "target_scope",
+                    "orig": "Target-Scope",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "content"
@@ -1410,10 +1539,30 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "id",
-                  "markdown_patch_version",
-                  "target_scope"
+                  "id"
                 ]
+              },
+              "response": {
+                "alternatives": [
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.document-map+json"
+                  },
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.note+json"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/html"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
               }
             },
             {
@@ -1445,7 +1594,7 @@ class Config {
                 "params": [
                   {
                     "name": "id",
-                    "orig": "path_to_directory",
+                    "orig": "pathToDirectory",
                     "type": "`$STRING`",
                     "kind": "param",
                     "reqd": true
@@ -1453,9 +1602,14 @@ class Config {
                 ]
               },
               "select": {
+                "$action": "vault",
                 "exist": [
                   "id"
                 ]
+              },
+              "response": {
+                "kind": "json",
+                "media": "application/json"
               }
             }
           ]
@@ -1505,67 +1659,71 @@ class Config {
                 "header": [
                   {
                     "name": "create_target_if_missing",
-                    "orig": "create_target_if_missing",
+                    "orig": "Create-Target-If-Missing",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "destination",
-                    "orig": "destination",
+                    "orig": "Destination",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "if_match",
-                    "orig": "if_match",
+                    "orig": "If-Match",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "operation",
-                    "orig": "operation",
+                    "orig": "Operation",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
                   },
                   {
                     "name": "target",
-                    "orig": "target",
+                    "orig": "Target",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   },
                   {
                     "name": "target_scope",
-                    "orig": "target_scope",
+                    "orig": "Target-Scope",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "content"
                   },
                   {
                     "name": "target_type",
-                    "orig": "target_type",
+                    "orig": "Target-Type",
                     "type": "`$STRING`",
                     "kind": "header"
                   },
                   {
                     "name": "within",
-                    "orig": "within",
+                    "orig": "Within",
                     "type": "`$STRING`",
-                    "kind": "header"
+                    "kind": "header",
+                    "field": true
                   }
                 ],
                 "params": [
@@ -1580,18 +1738,22 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "create_target_if_missing",
-                  "destination",
-                  "id",
-                  "if_match",
-                  "markdown_patch_version",
-                  "operation",
-                  "reject_if_content_preexist",
-                  "target",
-                  "target_scope",
-                  "target_type",
-                  "within"
+                  "id"
                 ]
+              },
+              "body": {
+                "alternatives": [
+                  {
+                    "kind": "json",
+                    "media": "application/vnd.olrapi.patch-instruction+json"
+                  },
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
               }
             }
           ]
@@ -1647,8 +1809,7 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "id",
-                  "permanent"
+                  "id"
                 ]
               }
             }
@@ -1687,14 +1848,14 @@ class Config {
                 "header": [
                   {
                     "name": "markdown_patch_version",
-                    "orig": "markdown_patch_version",
+                    "orig": "Markdown-Patch-Version",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "2"
                   },
                   {
                     "name": "reject_if_content_preexist",
-                    "orig": "reject_if_content_preexist",
+                    "orig": "Reject-If-Content-Preexists",
                     "type": "`$STRING`",
                     "kind": "header",
                     "example": "false"
@@ -1712,10 +1873,22 @@ class Config {
               },
               "select": {
                 "exist": [
-                  "id",
-                  "markdown_patch_version",
-                  "reject_if_content_preexist"
+                  "id"
                 ]
+              },
+              "body": {
+                "alternatives": [
+                  {
+                    "kind": "raw",
+                    "media": "text/markdown"
+                  }
+                ],
+                "kind": "json",
+                "media": "application/json"
+              },
+              "response": {
+                "kind": "raw",
+                "media": "text/markdown"
               }
             }
           ]

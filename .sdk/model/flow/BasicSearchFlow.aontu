@@ -13,6 +13,18 @@ main: kit: flow: BasicSearchFlow:
 
       o: "create"
     }
+
+    {
+      o: "list",
+      v: [
+        {
+          apply: "ItemExists",
+          def: {
+            ref: "search_ref01"
+          }
+        }
+      ]
+    }
   ],
   "key$": "BasicSearchFlow"
 }

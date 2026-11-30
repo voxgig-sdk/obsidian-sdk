@@ -75,18 +75,20 @@ func runOp(client *sdk.ObsidianSDK, op string, query *eng.Value, entityAtom eng.
 
 // entityFor dispatches on the lowercase entity name. The generator
 // emits one `case "<name>":` per entity defined in the SDK model.
-func entityFor(client *sdk.ObsidianSDK, name string) (sdk.ObsidianEntity, error) {
+func entityFor(client *sdk.ObsidianSDK, name string) (sdk.ObsidianEntityBase, error) {
 	switch strings.ToLower(name) {
 	case "active":
 		return client.Active(nil), nil
 	case "command":
 		return client.Command(nil), nil
-	case "entity1":
-		return client.Entity1(nil), nil
 	case "mcp":
 		return client.Mcp(nil), nil
+	case "obsidian_local_rest":
+		return client.ObsidianLocalRest(nil), nil
 	case "open":
 		return client.Open(nil), nil
+	case "openapi":
+		return client.Openapi(nil), nil
 	case "search":
 		return client.Search(nil), nil
 	case "system":

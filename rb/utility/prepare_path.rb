@@ -5,9 +5,9 @@ module ObsidianUtilities
     point = ctx.point
     parts = []
     if point
-      p = VoxgigStruct.getprop(point, "parts")
+      p = ObsidianStruct.getprop(point, "parts")
       parts = p if p.is_a?(Array)
     end
-    VoxgigStruct.join(parts, "/", true)
+    ObsidianStruct.join(parts, "/", true)
   }
 end

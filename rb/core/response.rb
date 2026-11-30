@@ -3,18 +3,20 @@
 require_relative '../utility/struct/voxgig_struct'
 
 class ObsidianResponse
-  attr_accessor :status, :status_text, :headers, :json_func, :body, :err
+  attr_accessor :status, :status_text, :headers, :json_func, :body, :err, :unreadable
 
   def initialize(resmap = {})
     resmap ||= {}
-    s = VoxgigStruct.getprop(resmap, "status")
+    s = ObsidianStruct.getprop(resmap, "status")
     @status = s.is_a?(Numeric) ? s.to_i : -1
-    st = VoxgigStruct.getprop(resmap, "statusText")
+    st = ObsidianStruct.getprop(resmap, "statusText")
     @status_text = st.is_a?(String) ? st : ""
-    @headers = VoxgigStruct.getprop(resmap, "headers")
-    jf = VoxgigStruct.getprop(resmap, "json")
+    @headers = ObsidianStruct.getprop(resmap, "headers")
+    jf = ObsidianStruct.getprop(resmap, "json")
     @json_func = jf.is_a?(Proc) ? jf : nil
-    @body = VoxgigStruct.getprop(resmap, "body")
-    @err = VoxgigStruct.getprop(resmap, "err")
+    @body = ObsidianStruct.getprop(resmap, "body")
+    @err = ObsidianStruct.getprop(resmap, "err")
+    # Set by a transport that could not read a non-blank body as JSON.
+    @unreadable = true == ObsidianStruct.getprop(resmap, "unreadable")
   end
 end

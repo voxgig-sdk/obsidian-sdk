@@ -19,13 +19,16 @@ Create a new SDK client instance.
 | Name | Type | Description |
 | --- | --- | --- |
 | `options` | `table` | SDK configuration options. |
+| `options.server` | `table` | Values for the server-URL variables: `host` (default `127.0.0.1`), `port` (default `27124`). The API base URL is a template over them. |
 | `options.apikey` | `string` | API key for authentication. |
-| `options.base` | `string` | Base URL for API requests. |
-| `options.prefix` | `string` | URL prefix appended after base. |
-| `options.suffix` | `string` | URL suffix appended after path. |
-| `options.headers` | `table` | Custom headers for all requests. |
-| `options.feature` | `table` | Feature configuration. |
-| `options.system` | `table` | System overrides (e.g. custom fetch). |
+| `options.base` | `string` | Base URL of the API server. |
+| `options.prefix` | `string` | URL path prefix prepended to all requests. |
+| `options.suffix` | `string` | URL path suffix appended to all requests. |
+| `options.headers` | `table` | Headers sent with every request. |
+| `options.feature` | `table` | Feature activation flags. |
+| `options.extend` | `table` | Additional feature instances to load. |
+| `options.system` | `table` | System overrides, such as a custom fetch function. |
+| `options.tls` | `table` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
 
 
 ### Static Methods
@@ -49,17 +52,21 @@ Create a new `Active` entity instance. Pass `nil` for no initial data.
 
 Create a new `Command` entity instance. Pass `nil` for no initial data.
 
-#### `Entity1(data)`
-
-Create a new `Entity1` entity instance. Pass `nil` for no initial data.
-
 #### `Mcp(data)`
 
 Create a new `Mcp` entity instance. Pass `nil` for no initial data.
 
+#### `ObsidianLocalRest(data)`
+
+Create a new `ObsidianLocalRest` entity instance. Pass `nil` for no initial data.
+
 #### `Open(data)`
 
 Create a new `Open` entity instance. Pass `nil` for no initial data.
+
+#### `Openapi(data)`
+
+Create a new `Openapi` entity instance. Pass `nil` for no initial data.
 
 #### `Search(data)`
 
@@ -125,55 +132,66 @@ local active = client:Active(nil)
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `table` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `table` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
 | `operation` | `string` | Yes | What happens to the scoped span: replace it, insert before (`prepend`) or after (`append`), or `delete` it. |
 | `rejectIfContentPreexists` | `boolean` | No | Fail a `prepend`/`append` when the string content already appears in the target span (makes those operations idempotent on retry). |
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
 
+#### `load(reqmatch, ctrl) -> any, err`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Active():load()
+```
+
 #### `create(reqdata, ctrl) -> any, err`
 
-Create a new entity with the given data.
+Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Active():create({
-  destination = --[[ table ]],
   operation = --[[ string ]],
   target = --[[ any ]],
   targetType = --[[ string ]],
 })
 ```
 
-#### `load(reqmatch, ctrl) -> any, err`
-
-Load a single entity matching the given criteria.
-
-```lua
-local result, err = client:Active():load()
-```
-
-#### `remove(reqmatch, ctrl) -> any, err`
-
-Remove the entity matching the given criteria.
-
-```lua
-local result, err = client:Active():remove()
-```
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string.
 
 #### `update(reqdata, ctrl) -> any, err`
 
-Update an existing entity. The data must include the entity `id`.
+Update an existing entity. Returns the updated entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Active():update({
   -- Fields to update
 })
+```
+
+#### `patch(reqdata, ctrl) -> any, err`
+
+Change part of an existing entity: only the fields given are sent. Returns the patched entity, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Active():patch({
+  -- Only the fields to change
+})
+```
+
+#### `remove(reqmatch, ctrl) -> any, err`
+
+Remove the entity matching the given criteria. Returns the entity, marked as deleted, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Active():remove()
 ```
 
 ### Common Methods
@@ -221,22 +239,22 @@ local command = client:Command(nil)
 
 ### Operations
 
+#### `list(reqmatch, ctrl) -> any, err`
+
+List entities matching the given criteria. Returns an array of entities, one per record, or `nil` and an error on failure.
+
+```lua
+local results, err = client:Command():list()
+```
+
 #### `create(reqdata, ctrl) -> any, err`
 
-Create a new entity with the given data.
+Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Command():create({
   id = --[[ string ]],
 })
-```
-
-#### `list(reqmatch, ctrl) -> any, err`
-
-List entities matching the given criteria. Returns an array.
-
-```lua
-local results, err = client:Command():list()
 ```
 
 ### Common Methods
@@ -269,59 +287,6 @@ Return the entity name.
 
 ---
 
-## Entity1Entity
-
-```lua
-local entity1 = client:Entity1(nil)
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `obsidian` | `string` | No | Obsidian plugin API version |
-| `self` | `string` | No | Plugin version. |
-
-### Operations
-
-#### `load(reqmatch, ctrl) -> any, err`
-
-Load a single entity matching the given criteria.
-
-```lua
-local result, err = client:Entity1():load()
-```
-
-### Common Methods
-
-#### `data_get() -> table`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set(data)`
-
-Set the entity data.
-
-#### `match_get() -> table`
-
-Get the entity match criteria.
-
-#### `match_set(match)`
-
-Set the entity match criteria.
-
-#### `make() -> Entity`
-
-Create a new `Entity1Entity` instance with the same client and
-options.
-
-#### `get_name() -> string`
-
-Return the entity name.
-
-
----
-
 ## McpEntity
 
 ```lua
@@ -339,23 +304,23 @@ local mcp = client:Mcp(nil)
 
 ### Operations
 
+#### `load(reqmatch, ctrl) -> any, err`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Mcp():load({ id = "mcp_id" })
+```
+
 #### `create(reqdata, ctrl) -> any, err`
 
-Create a new entity with the given data.
+Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Mcp():create({
   jsonrpc = --[[ string ]],
   method = --[[ string ]],
 })
-```
-
-#### `load(reqmatch, ctrl) -> any, err`
-
-Load a single entity matching the given criteria.
-
-```lua
-local result, err = client:Mcp():load({ id = "mcp_id" })
 ```
 
 ### Common Methods
@@ -388,6 +353,52 @@ Return the entity name.
 
 ---
 
+## ObsidianLocalRestEntity
+
+```lua
+local obsidian_local_rest = client:ObsidianLocalRest(nil)
+```
+
+### Operations
+
+#### `load(reqmatch, ctrl) -> any, err`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
+
+```lua
+local result, err = client:ObsidianLocalRest():load()
+```
+
+### Common Methods
+
+#### `data_get() -> table`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set(data)`
+
+Set the entity data.
+
+#### `match_get() -> table`
+
+Get the entity match criteria.
+
+#### `match_set(match)`
+
+Set the entity match criteria.
+
+#### `make() -> Entity`
+
+Create a new `ObsidianLocalRestEntity` instance with the same client and
+options.
+
+#### `get_name() -> string`
+
+Return the entity name.
+
+
+---
+
 ## OpenEntity
 
 ```lua
@@ -404,7 +415,7 @@ local open = client:Open(nil)
 
 #### `create(reqdata, ctrl) -> any, err`
 
-Create a new entity with the given data.
+Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Open():create({
@@ -442,21 +453,73 @@ Return the entity name.
 
 ---
 
+## OpenapiEntity
+
+```lua
+local openapi = client:Openapi(nil)
+```
+
+### Operations
+
+#### `load(reqmatch, ctrl) -> any, err`
+
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Openapi():load()
+```
+
+### Common Methods
+
+#### `data_get() -> table`
+
+Get the entity data. Returns a copy of the current data.
+
+#### `data_set(data)`
+
+Set the entity data.
+
+#### `match_get() -> table`
+
+Get the entity match criteria.
+
+#### `match_set(match)`
+
+Set the entity match criteria.
+
+#### `make() -> Entity`
+
+Create a new `OpenapiEntity` instance with the same client and
+options.
+
+#### `get_name() -> string`
+
+Return the entity name.
+
+
+---
+
 ## SearchEntity
 
 ```lua
 local search = client:Search(nil)
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filename` | `string` | Yes | Path to the matching file |
+| `result` | `any` | Yes |  |
+
 ### Operations
 
-#### `create(reqdata, ctrl) -> any, err`
+#### `list(reqmatch, ctrl) -> any, err`
 
-Create a new entity with the given data.
+List entities matching the given criteria. Returns an array of entities, one per record, or `nil` and an error on failure.
 
 ```lua
-local result, err = client:Search():create({
-})
+local results, err = client:Search():list()
 ```
 
 ### Common Methods
@@ -495,11 +558,20 @@ Return the entity name.
 local system = client:System(nil)
 ```
 
+### Fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authenticated` | `boolean` | No | Is your current request authenticated? |
+| `ok` | `string` | No | 'OK' |
+| `service` | `string` | No | 'Obsidian Local REST API' |
+| `versions` | `table` | No |  |
+
 ### Operations
 
 #### `load(reqmatch, ctrl) -> any, err`
 
-Load a single entity matching the given criteria.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:System():load()
@@ -552,7 +624,7 @@ local tag = client:Tag(nil)
 
 #### `list(reqmatch, ctrl) -> any, err`
 
-List entities matching the given criteria. Returns an array.
+List entities matching the given criteria. Returns an array of entities, one per record, or `nil` and an error on failure.
 
 ```lua
 local results, err = client:Tag():list()
@@ -600,7 +672,7 @@ local vault = client:Vault(nil)
 | --- | --- | --- | --- |
 | `content` | `string` | No | String payload: a heading/block body or label, a new block id for a block `marker` rename (letters, numbers, hyphens, and underscores only), or a new frontmatter key name for a frontmatter `marker` rename. |
 | `createTargetIfMissing` | `boolean` | No | Create the target (heading path, block id, or frontmatter key) if it does not already exist. |
-| `destination` | `table` | Yes | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
+| `destination` | `table` | No | For a heading move (operation `replace`, scope `parent`): where the section is re-parented. |
 | `files` | `table` | No |  |
 | `id` | `string` | No |  |
 | `ifMatch` | `string` | No | Optimistic-concurrency token (the `version` from a prior document map). |
@@ -609,28 +681,14 @@ local vault = client:Vault(nil)
 | `scope` | `string` | No | Which part of the target the operation acts on (default `content`). |
 | `target` | `any` | Yes | The node to edit. |
 | `targetType` | `string` | Yes | The kind of node to edit. |
-| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a… |
+| `value` | `any` | No | Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D… |
 | `within` | `number` | No | Refines a heading target to one of the section's direct-body top-level blocks (a paragraph, list, table, code fence, blockquote, …): 0 is the first block in document order, and a negative index counts from the end (-1 = last). |
 
 ### Operations
 
-#### `create(reqdata, ctrl) -> any, err`
-
-Create a new entity with the given data.
-
-```lua
-local result, err = client:Vault():create({
-  id = --[[ string ]],
-  destination = --[[ table ]],
-  operation = --[[ string ]],
-  target = --[[ any ]],
-  targetType = --[[ string ]],
-})
-```
-
 #### `list(reqmatch, ctrl) -> any, err`
 
-List entities matching the given criteria. Returns an array.
+List entities matching the given criteria. Returns an array of entities, one per record, or `nil` and an error on failure.
 
 ```lua
 local results, err = client:Vault():list()
@@ -638,29 +696,55 @@ local results, err = client:Vault():list()
 
 #### `load(reqmatch, ctrl) -> any, err`
 
-Load a single entity matching the given criteria.
+Load a single entity matching the given criteria. Returns the entity, whose record `data_get()` reads, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Vault():load({ id = "vault_id" })
 ```
 
-#### `remove(reqmatch, ctrl) -> any, err`
+#### `create(reqdata, ctrl) -> any, err`
 
-Remove the entity matching the given criteria.
+Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
 
 ```lua
-local result, err = client:Vault():remove({ id = "vault_id" })
+local result, err = client:Vault():create({
+  id = --[[ string ]],
+  operation = --[[ string ]],
+  target = --[[ any ]],
+  targetType = --[[ string ]],
+})
 ```
+
+Sends its body unencoded, as `text/markdown`: pass it as `$body`, a string.
 
 #### `update(reqdata, ctrl) -> any, err`
 
-Update an existing entity. The data must include the entity `id`.
+Update an existing entity. The data must include the entity `id`. Returns the updated entity, or `nil` and an error on failure.
 
 ```lua
 local result, err = client:Vault():update({
   id = "vault_id",
   -- Fields to update
 })
+```
+
+#### `patch(reqdata, ctrl) -> any, err`
+
+Change part of an existing entity: only the fields given are sent. The data must include the entity `id`. Returns the patched entity, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Vault():patch({
+  id = "vault_id",
+  -- Only the fields to change
+})
+```
+
+#### `remove(reqmatch, ctrl) -> any, err`
+
+Remove the entity matching the given criteria. Returns the entity, marked as deleted, or `nil` and an error on failure.
+
+```lua
+local result, err = client:Vault():remove({ id = "vault_id" })
 ```
 
 ### Common Methods
@@ -703,6 +787,7 @@ Return the entity name.
 | `paging` | 0.0.1 | Paging |
 | `ratelimit` | 0.0.1 | Rate limiting |
 | `retry` | 0.0.1 | Retry |
+| `station` | 0.0.1 | Station control surface binding for outbound integrations |
 | `test` | 0.0.1 | Test transport |
 | `timeout` | 0.0.1 | Timeout |
 
@@ -718,6 +803,7 @@ local client = sdk.new({
     paging = { active = true },
     ratelimit = { active = true },
     retry = { active = true },
+    station = { active = true },
     test = { active = true },
     timeout = { active = true },
   },
@@ -728,24 +814,24 @@ local client = sdk.new({
 ### Configuring features
 
 Each feature is inactive until switched on, and an SDK with no feature
-configured does no feature work at all. Every option below keeps its default
-unless you name it.
+configured does no feature work at all.
+Every option below keeps its default unless you name it.
 
-The array form of \`feature\` is significant: several features wrap the
+The array form of `feature` is significant: several features wrap the
 transport, and the order you list them in is the order they nest.
 
 #### Ordering
 
-`ratelimit`, `retry`, `timeout` wrap the transport. Each
+`ratelimit`, `retry`, `station`, `timeout` wrap the transport. Each
 wraps whatever is already installed, so **activation order is nesting order**:
 a feature activated later sits OUTSIDE one activated earlier, and sees the call
 first.
 
 That decides behaviour, not just sequence: a feature that short-circuits the
-call, such as a cache serving a hit, stops every feature nested inside it from
+call stops every feature nested inside it from
 ever seeing that call.
 
-`debug`, `idempotency`, `metrics`, `paging`, `test` attach to pipeline hooks
+`debug`, `idempotency`, `metrics`, `paging` attach to pipeline hooks
 rather than the transport, so their order does not affect what they observe.
 
 #### `debug`
@@ -823,6 +909,7 @@ Metrics.
 | Option | Type |
 |---|---|
 | `now` | function |
+| `sink` | function |
 
 These take no default: the feature behaves one way when you supply them and
 another when you do not.
@@ -851,6 +938,7 @@ Paging.
 | `cursorParam` | `'cursor'` |
 | `firstVar` | `'first'` |
 | `limitParam` | `'limit'` |
+| `next` | `'auto'` |
 | `pageParam` | `'page'` |
 | `startPage` | `1` |
 
@@ -882,11 +970,11 @@ Rate limiting.
 | Option | Default |
 |---|---|
 | `active` | `false` |
-| `burst` | `5` |
 | `rate` | `5` |
 
 | Option | Type |
 |---|---|
+| `burst` | number |
 | `now` | function |
 | `sleep` | function |
 
@@ -938,6 +1026,44 @@ its default unless you name it.
   sees. See [Ordering](#ordering) above.
 - Inactive by default: leaving it out costs nothing at runtime.
 
+#### `station`
+
+Station control surface binding for outbound integrations.
+
+**Configuration**
+
+| Option | Default |
+|---|---|
+| `active` | `false` |
+| `capture` | `'meta'` |
+| `fromEnv` | `true` |
+| `instance` | `''` |
+| `profile` | `''` |
+| `register` | `true` |
+| `secret` | `''` |
+| `url` | `''` |
+
+| Option | Type |
+|---|---|
+| `as` | string |
+| `calleropts` | map |
+| `station` | any |
+
+These take no default: the feature behaves one way when you supply them and
+another when you do not.
+
+**Usage**
+
+Set `feature.station.active` to true in the client options, and override any option above in the same entry. Every option keeps
+its default unless you name it.
+
+**Considerations**
+
+- Wraps the transport: its place in the activation order decides what it
+  sees. See [Ordering](#ordering) above.
+- Also attaches to pipeline hooks.
+- Inactive by default: leaving it out costs nothing at runtime.
+
 #### `test`
 
 Test transport.
@@ -963,10 +1089,9 @@ its default unless you name it.
 
 **Considerations**
 
-- Attaches to pipeline hooks, not the transport, so activation order does
-  not change what it observes.
 - Installs the BASE transport that the wrapping features wrap, so it must be
   activated before them.
+- Also attaches to pipeline hooks.
 - Inactive by default: leaving it out costs nothing at runtime.
 
 #### `timeout`
@@ -983,6 +1108,7 @@ Timeout.
 | Option | Type |
 |---|---|
 | `clearTimer` | function |
+| `now` | function |
 | `setTimer` | function |
 
 These take no default: the feature behaves one way when you supply them and

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,10 +23,14 @@ import (
 // entries in a single compilation unit, and `compile` grew ~15 MB per fragment
 // to ~16 GB — the same superlinear-composite-literal blowup the L1 config data
 // path fixed for core/config.go. One shared var is O(1) in the snippet count.
-const testSeed = `map[string]any{"entity": map[string]any{"active": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "command": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "entity1": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "mcp": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "open": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "search": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "system": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "tag": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "vault": map[string]any{"example_id": map[string]any{"id": "example_id"}}}}`
+const testSeed = `map[string]any{"entity": map[string]any{"active": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "command": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "mcp": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "obsidian_local_rest": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "open": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "openapi": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "search": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "system": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "tag": map[string]any{"example_id": map[string]any{"id": "example_id"}}, "vault": map[string]any{"example_id": map[string]any{"id": "example_id"}}}}`
 
 // seedRef is how a snippet names the shared fixture; seedFile declares it.
 const seedRef = "readmeTestSeed"
+
+// The client variable, not the word: an import path carries the word between
+// hyphens (github.com/voxgig-sdk/multifon-client-sdk/go).
+var clientVar = regexp.MustCompile(`(^|[^\w.\-/"])client([^\w\-/"]|$)`)
 
 func seedFile(pkg string) []byte {
 	return []byte("package " + pkg + "\n\nvar " + seedRef + " = " + testSeed + "\n")
@@ -238,11 +243,13 @@ func TestReadmeGoSnippets(t *testing.T) {
 }
 
 // runProgs executes each test-mode program variant with `go run` and reports
-// a genuine runtime panic (nil pointer / nil map / index / interface
-// conversion). A tolerated not-found domain error (panic(err) on an offline
-// fixture miss) is not a failure. A run-variant that fails to even compile is
-// skipped — the documented program already passed the strict build check, so
-// a rewrite artefact must not manufacture a false failure.
+// a panic: a runtime one (nil pointer / nil map / index / interface
+// conversion), or an SDK error other than the not-found a test-mode call gets
+// for a record the mock does not hold. A run-variant that fails to even
+// compile is skipped — the documented program already passed the strict build
+// check, so a rewrite artefact must not manufacture a false failure.
+var notFoundPanic = regexp.MustCompile(`(?im)^panic: .*(\b404\b|not found)`)
+
 func runProgs(moduleRoot string, dirs []string) string {
 	runtimeSigs := []string{
 		"runtime error",
@@ -271,7 +278,10 @@ func runProgs(moduleRoot string, dirs []string) string {
 					"(nil / type bug in a documented call):\n" + s
 			}
 		}
-		// Domain-error panic (e.g. offline fixture miss) — tolerated.
+		if !notFoundPanic.MatchString(s) {
+			return "README go complete program panicked with an error a " +
+				"test-mode call cannot get (only a not-found is expected):\n" + s
+		}
 	}
 	return ""
 }
@@ -279,9 +289,10 @@ func runProgs(moduleRoot string, dirs []string) string {
 // rewriteCtorsToTest replaces every sdk.New.../sdk.Test... constructor call
 // in src with a seeded test-mode client, so a documented (possibly live)
 // program runs offline against the mock, and a fragment whose constructor
-// takes undefined placeholder variables still type-checks. Single
-// left-to-right pass with balanced-paren matching; returns the rewritten
-// source and whether any replacement was made.
+// takes undefined placeholder variables still type-checks. An sdk.New...
+// call keeps its second result, a nil error. Single left-to-right pass with
+// balanced-paren matching; returns the rewritten source and whether any
+// replacement was made.
 func rewriteCtorsToTest(src string) (string, bool) {
 	repl := "sdk.TestSDK(" + seedRef + ", nil)"
 	var b strings.Builder
@@ -325,6 +336,9 @@ func rewriteCtorsToTest(src string) (string, bool) {
 			}
 		}
 		b.WriteString(repl)
+		if matched == "sdk.New" {
+			b.WriteString(", error(nil)")
+		}
 		changed = true
 		i = k
 	}
@@ -497,8 +511,8 @@ func wrapFragment(name, block, modulePath string) string {
 		block = rewritten
 	}
 
-	declaresClient := strings.Contains(block, "client :=")
-	injectClient := !declaresClient && strings.Contains(block, "client")
+	declaresClient := strings.Contains(block, "client :=") || strings.Contains(block, "client, err :=")
+	injectClient := !declaresClient && clientVar.MatchString(block)
 
 	needSdk := injectClient || strings.Contains(block, "sdk.")
 	usesFmt := strings.Contains(block, "fmt.")

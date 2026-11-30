@@ -19,6 +19,7 @@ import type {
   ActiveLoadMatch,
   ActiveCreateData,
   ActiveUpdateData,
+  ActivePatchData,
   ActiveRemoveMatch,
 } from '../ObsidianTypes'
 
@@ -56,6 +57,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
     } = utility
 
     let fres: Promise<any> | undefined = undefined
+    let predone = false
 
     let ctx: Context = makeContext({
       opname: 'load',
@@ -116,6 +118,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
 
 
+      predone = true
 
       fres = featureHook(ctx, 'PreDone')
       if (fres instanceof Promise) { await fres }
@@ -135,9 +138,18 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       return (ctx.result && ctx.result.ok) ? this : out
     }
     catch (err: any) {
+      // What a hook throws here must not escape the cleaning below.
+      try {
+        // Once per operation: makeError fires it for its own error.
+        if (!ctx.unexpectedFired) {
 
-      fres = featureHook(ctx, 'PreUnexpected')
-      if (fres instanceof Promise) { await fres }
+          fres = featureHook(ctx, 'PreUnexpected')
+          if (fres instanceof Promise) { await fres }
+        }
+      }
+      catch (hookerr: any) {
+        err = hookerr
+      }
 
       err = this._unexpected(ctx, err)
 
@@ -146,8 +158,14 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
       else {
         // Off-happy-path (throw disabled): typed as any so the method's
-        // Promise<Active> return stays clean under strict null checks.
+        // Promise<ActiveEntity> return stays clean under strict null checks.
         return undefined as any
+      }
+    }
+    finally {
+      // A refusal, a failed step or a throw left before PreDone.
+      if (!predone) {
+        await this._lateDone(ctx)
       }
     }
   }
@@ -172,6 +190,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
     } = utility
 
     let fres: Promise<any> | undefined = undefined
+    let predone = false
 
     let ctx: Context = makeContext({
       opname: 'create',
@@ -232,6 +251,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
 
 
+      predone = true
 
       fres = featureHook(ctx, 'PreDone')
       if (fres instanceof Promise) { await fres }
@@ -247,9 +267,18 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       return (ctx.result && ctx.result.ok) ? this : out
     }
     catch (err: any) {
+      // What a hook throws here must not escape the cleaning below.
+      try {
+        // Once per operation: makeError fires it for its own error.
+        if (!ctx.unexpectedFired) {
 
-      fres = featureHook(ctx, 'PreUnexpected')
-      if (fres instanceof Promise) { await fres }
+          fres = featureHook(ctx, 'PreUnexpected')
+          if (fres instanceof Promise) { await fres }
+        }
+      }
+      catch (hookerr: any) {
+        err = hookerr
+      }
 
       err = this._unexpected(ctx, err)
 
@@ -258,8 +287,14 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
       else {
         // Off-happy-path (throw disabled): typed as any so the method's
-        // Promise<Active> return stays clean under strict null checks.
+        // Promise<ActiveEntity> return stays clean under strict null checks.
         return undefined as any
+      }
+    }
+    finally {
+      // A refusal, a failed step or a throw left before PreDone.
+      if (!predone) {
+        await this._lateDone(ctx)
       }
     }
   }
@@ -284,6 +319,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
     } = utility
 
     let fres: Promise<any> | undefined = undefined
+    let predone = false
 
     let ctx: Context = makeContext({
       opname: 'update',
@@ -345,6 +381,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
 
 
+      predone = true
 
       fres = featureHook(ctx, 'PreDone')
       if (fres instanceof Promise) { await fres }
@@ -364,9 +401,18 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       return (ctx.result && ctx.result.ok) ? this : out
     }
     catch (err: any) {
+      // What a hook throws here must not escape the cleaning below.
+      try {
+        // Once per operation: makeError fires it for its own error.
+        if (!ctx.unexpectedFired) {
 
-      fres = featureHook(ctx, 'PreUnexpected')
-      if (fres instanceof Promise) { await fres }
+          fres = featureHook(ctx, 'PreUnexpected')
+          if (fres instanceof Promise) { await fres }
+        }
+      }
+      catch (hookerr: any) {
+        err = hookerr
+      }
 
       err = this._unexpected(ctx, err)
 
@@ -375,8 +421,148 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
       else {
         // Off-happy-path (throw disabled): typed as any so the method's
-        // Promise<Active> return stays clean under strict null checks.
+        // Promise<ActiveEntity> return stays clean under strict null checks.
         return undefined as any
+      }
+    }
+    finally {
+      // A refusal, a failed step or a throw left before PreDone.
+      if (!predone) {
+        await this._lateDone(ctx)
+      }
+    }
+  }
+
+
+
+  async patch(this: any, reqdata?: ActivePatchData, ctrl?: Control): Promise<ActiveEntity> {
+
+    const utility = this._utility
+
+    const {
+      makeContext,
+      done,
+      // The registry name is `makeError`; `error` is the local alias.
+      makeError: error,
+      featureHook,
+      makePoint,
+      makeRequest,
+      makeResponse,
+      makeResult,
+      makeSpec,
+    } = utility
+
+    let fres: Promise<any> | undefined = undefined
+    let predone = false
+
+    let ctx: Context = makeContext({
+      opname: 'patch',
+      ctrl,
+      match: this._match,
+      data: this._data,
+      reqdata
+    }, this._entctx)
+
+    try {
+
+
+      fres = featureHook(ctx, 'PrePoint')
+      if (fres instanceof Promise) { await fres }
+
+      ctx.out.point = makePoint(ctx)
+      if (ctx.out.point instanceof Error) {
+        return error(ctx, ctx.out.point)
+      }
+
+
+
+      fres = featureHook(ctx, 'PreSpec')
+      if (fres instanceof Promise) { await fres }
+
+      ctx.out.spec = makeSpec(ctx)
+      if (ctx.out.spec instanceof Error) {
+        return error(ctx, ctx.out.spec)
+      }
+
+
+
+      fres = featureHook(ctx, 'PreRequest')
+      if (fres instanceof Promise) { await fres }
+
+      ctx.out.request = await makeRequest(ctx)
+      if (ctx.out.request instanceof Error) {
+        return error(ctx, ctx.out.request)
+      }
+
+
+
+      fres = featureHook(ctx, 'PreResponse')
+      if (fres instanceof Promise) { await fres }
+
+      ctx.out.response = await makeResponse(ctx)
+      if (ctx.out.response instanceof Error) {
+        return error(ctx, ctx.out.response)
+      }
+
+
+
+      fres = featureHook(ctx, 'PreResult')
+      if (fres instanceof Promise) { await fres }
+
+      ctx.out.result = await makeResult(ctx)
+      if (ctx.out.result instanceof Error) {
+        return error(ctx, ctx.out.result)
+      }
+
+
+      predone = true
+
+      fres = featureHook(ctx, 'PreDone')
+      if (fres instanceof Promise) { await fres }
+
+      if (null != ctx.result) {
+        if (null != ctx.result.resmatch) {
+          this._match = ctx.result.resmatch
+        }
+
+        if (null != ctx.result.resdata) {
+          this._data = ctx.result.resdata
+        }
+      }
+
+      const out = done(ctx)
+
+      return (ctx.result && ctx.result.ok) ? this : out
+    }
+    catch (err: any) {
+      // What a hook throws here must not escape the cleaning below.
+      try {
+        // Once per operation: makeError fires it for its own error.
+        if (!ctx.unexpectedFired) {
+
+          fres = featureHook(ctx, 'PreUnexpected')
+          if (fres instanceof Promise) { await fres }
+        }
+      }
+      catch (hookerr: any) {
+        err = hookerr
+      }
+
+      err = this._unexpected(ctx, err)
+
+      if (err) {
+        throw err
+      }
+      else {
+        // Off-happy-path (throw disabled): typed as any so the method's
+        // Promise<ActiveEntity> return stays clean under strict null checks.
+        return undefined as any
+      }
+    }
+    finally {
+      // A refusal, a failed step or a throw left before PreDone.
+      if (!predone) {
+        await this._lateDone(ctx)
       }
     }
   }
@@ -403,6 +589,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
     } = utility
 
     let fres: Promise<any> | undefined = undefined
+    let predone = false
 
     let ctx: Context = makeContext({
       opname: 'remove',
@@ -464,6 +651,7 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       }
 
 
+      predone = true
 
       fres = featureHook(ctx, 'PreDone')
       if (fres instanceof Promise) { await fres }
@@ -488,9 +676,18 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
       return out
     }
     catch (err: any) {
+      // What a hook throws here must not escape the cleaning below.
+      try {
+        // Once per operation: makeError fires it for its own error.
+        if (!ctx.unexpectedFired) {
 
-      fres = featureHook(ctx, 'PreUnexpected')
-      if (fres instanceof Promise) { await fres }
+          fres = featureHook(ctx, 'PreUnexpected')
+          if (fres instanceof Promise) { await fres }
+        }
+      }
+      catch (hookerr: any) {
+        err = hookerr
+      }
 
       err = this._unexpected(ctx, err)
 
@@ -501,6 +698,12 @@ class ActiveEntity extends ObsidianEntityBase<Active> {
         // Off-happy-path (throw disabled): typed as any so the method's
         // Promise<ActiveEntity> return stays clean under strict null checks.
         return undefined as any
+      }
+    }
+    finally {
+      // A refusal, a failed step or a throw left before PreDone.
+      if (!predone) {
+        await this._lateDone(ctx)
       }
     }
   }

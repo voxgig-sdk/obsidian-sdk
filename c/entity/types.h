@@ -18,7 +18,7 @@
 typedef struct {
   char*content;  // optional
   bool createtargetifmissing;  // optional
-  voxgig_value*destination;
+  voxgig_value*destination;  // optional
   char*ifmatch;  // optional
   char*operation;
   bool rejectifcontentpreexists;  // optional
@@ -48,7 +48,7 @@ typedef struct {
 typedef struct {
   char*content;  // optional
   bool createtargetifmissing;  // optional
-  voxgig_value*destination;
+  voxgig_value*destination;  // optional
   char*ifmatch;  // optional
   char*operation;
   bool rejectifcontentpreexists;  // optional
@@ -61,6 +61,11 @@ typedef struct {
 
 // ActiveUpdateData is the typed request payload for Active.update.
 typedef struct {
+  char _unused;  // placeholder: no modelled members
+} ActiveUpdateData;
+
+// ActivePatchData is the typed request payload for Active.patch.
+typedef struct {
   char*content;  // optional
   bool createtargetifmissing;  // optional
   voxgig_value*destination;  // optional
@@ -72,7 +77,7 @@ typedef struct {
   char*targettype;  // optional
   voxgig_value*value;  // optional
   int64_t within;  // optional
-} ActiveUpdateData;
+} ActivePatchData;
 
 // ActiveRemoveMatch is the typed request payload for Active.remove.
 typedef struct {
@@ -97,18 +102,6 @@ typedef struct {
   char*name;  // optional
 } CommandCreateData;
 
-// Entity1 is the typed data model for the entity1 entity.
-typedef struct {
-  char*obsidian;  // optional
-  char*self;  // optional
-} Entity1;
-
-// Entity1LoadMatch is the typed request payload for Entity1.load.
-typedef struct {
-  char*obsidian;  // optional
-  char*self;  // optional
-} Entity1LoadMatch;
-
 // Mcp is the typed data model for the mcp entity.
 typedef struct {
   char*id;  // optional
@@ -119,7 +112,7 @@ typedef struct {
 
 // McpLoadMatch is the typed request payload for Mcp.load.
 typedef struct {
-  char*id;
+  char*id;  // optional
   char*jsonrpc;  // optional
   char*method;  // optional
   voxgig_value*params;  // optional
@@ -133,6 +126,16 @@ typedef struct {
   voxgig_value*params;  // optional
 } McpCreateData;
 
+// ObsidianLocalRest is the typed data model for the obsidian_local_rest entity.
+typedef struct {
+  char _unused;  // placeholder: no modelled members
+} ObsidianLocalRest;
+
+// ObsidianLocalRestLoadMatch is the typed request payload for ObsidianLocalRest.load.
+typedef struct {
+  char _unused;  // placeholder: no modelled members
+} ObsidianLocalRestLoadMatch;
+
 // Open is the typed data model for the open entity.
 typedef struct {
   char*id;  // optional
@@ -144,24 +147,50 @@ typedef struct {
   bool new_leaf;  // optional
 } OpenCreateData;
 
-// Search is the typed data model for the search entity.
+// Openapi is the typed data model for the openapi entity.
 typedef struct {
   char _unused;  // placeholder: no modelled members
+} Openapi;
+
+// OpenapiLoadMatch is the typed request payload for Openapi.load.
+typedef struct {
+  char _unused;  // placeholder: no modelled members
+} OpenapiLoadMatch;
+
+// Search is the typed data model for the search entity.
+typedef struct {
+  char*filename;
+  voxgig_value*result;
 } Search;
+
+// SearchListMatch is the typed request payload for Search.list.
+typedef struct {
+  char*filename;  // optional
+  voxgig_value*result;  // optional
+} SearchListMatch;
 
 // SearchCreateData is the typed request payload for Search.create.
 typedef struct {
-  char _unused;  // placeholder: no modelled members
+  double context_length;  // optional
+  char*query;
+  char*filename;
+  voxgig_value*result;
 } SearchCreateData;
 
 // System is the typed data model for the system entity.
 typedef struct {
-  char _unused;  // placeholder: no modelled members
+  bool authenticated;  // optional
+  char*ok;  // optional
+  char*service;  // optional
+  voxgig_value*versions;  // optional
 } System;
 
 // SystemLoadMatch is the typed request payload for System.load.
 typedef struct {
-  char _unused;  // placeholder: no modelled members
+  bool authenticated;  // optional
+  char*ok;  // optional
+  char*service;  // optional
+  voxgig_value*versions;  // optional
 } SystemLoadMatch;
 
 // Tag is the typed data model for the tag entity.
@@ -180,7 +209,7 @@ typedef struct {
 typedef struct {
   char*content;  // optional
   bool createtargetifmissing;  // optional
-  voxgig_value*destination;
+  voxgig_value*destination;  // optional
   voxgig_value*files;  // optional
   char*id;  // optional
   char*ifmatch;  // optional
@@ -220,7 +249,7 @@ typedef struct {
   char*id;
   char*content;  // optional
   bool createtargetifmissing;  // optional
-  voxgig_value*destination;
+  voxgig_value*destination;  // optional
   voxgig_value*files;  // optional
   char*ifmatch;  // optional
   char*operation;
@@ -235,10 +264,14 @@ typedef struct {
 // VaultUpdateData is the typed request payload for Vault.update.
 typedef struct {
   char*id;
+} VaultUpdateData;
+
+// VaultPatchData is the typed request payload for Vault.patch.
+typedef struct {
+  char*id;
   char*content;  // optional
   bool createtargetifmissing;  // optional
   voxgig_value*destination;  // optional
-  voxgig_value*files;  // optional
   char*ifmatch;  // optional
   char*operation;  // optional
   bool rejectifcontentpreexists;  // optional
@@ -247,7 +280,7 @@ typedef struct {
   char*targettype;  // optional
   voxgig_value*value;  // optional
   int64_t within;  // optional
-} VaultUpdateData;
+} VaultPatchData;
 
 // VaultRemoveMatch is the typed request payload for Vault.remove.
 typedef struct {

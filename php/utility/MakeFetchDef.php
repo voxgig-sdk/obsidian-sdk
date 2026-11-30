@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Obsidian SDK utility: make_fetch_def
 
 require_once __DIR__ . '/../core/Result.php';
+require_once __DIR__ . '/Media.php';
 
 class ObsidianMakeFetchDef
 {
@@ -27,8 +28,11 @@ class ObsidianMakeFetchDef
         $spec->url = $url;
 
         $fetchdef = ['url' => $url, 'method' => $spec->method, 'headers' => $spec->headers];
+        if (null !== $ctx->ctrl->signal) {
+            $fetchdef['signal'] = $ctx->ctrl->signal;
+        }
         if ($spec->body !== null) {
-            $fetchdef['body'] = is_array($spec->body) ? \Voxgig\Struct\Struct::jsonify($spec->body) : $spec->body;
+            $fetchdef['body'] = ObsidianMedia::requestBody($ctx->point, $spec->body);
         }
 
         return [$fetchdef, null];

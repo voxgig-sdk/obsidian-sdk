@@ -22,7 +22,7 @@ main: kit: entity: active: {
     destination: {
       h: "Destination"
       n: "destination"
-      r: true
+      r: false
       sh: "For a heading move (operation `replace`, scope `parent`): where the section is re-parented."
       t: "`$OBJECT`"
       union: {
@@ -82,7 +82,7 @@ main: kit: entity: active: {
       h: "Value"
       n: "value"
       r: false
-      sh: "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…"
+      sh: "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…"
       t: "`$ANY`"
     }
     within: {
@@ -109,38 +109,45 @@ main: kit: entity: active: {
             header: [
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "create_target_if_missing"
-                or: "create_target_if_missing"
+                or: "Create-Target-If-Missing"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
           }
           m: "POST"
           o: "/active/"
-          q: {
-            exist: [
-              "create_target_if_missing"
-              "markdown_patch_version"
-              "reject_if_content_preexist"
-            ]
+          rb: {
+            kind: "raw"
+            media: "text/markdown"
+          }
+          rs: {
+            kind: "raw"
+            media: "text/markdown"
           }
           s: [
             {
@@ -167,29 +174,49 @@ main: kit: entity: active: {
             header: [
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "content"
+                explode: false
                 k: "header"
                 n: "target_scope"
-                or: "target_scope"
+                or: "Target-Scope"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
           }
           m: "GET"
           o: "/active/"
-          q: {
-            exist: [
-              "markdown_patch_version"
-              "target_scope"
+          rs: {
+            alternatives: [
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.document-map+json"
+              }
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.note+json"
+              }
+              {
+                kind: "raw"
+                media: "text/html"
+              }
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
             ]
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -207,6 +234,19 @@ main: kit: entity: active: {
       name: "patch"
       points: [
         {
+          bf: [
+            "content"
+            "createTargetIfMissing"
+            "destination"
+            "ifMatch"
+            "operation"
+            "rejectIfContentPreexists"
+            "scope"
+            "target"
+            "targetType"
+            "value"
+            "within"
+          ]
           co: {
             id: "PATCH /active/"
             source: "openapi3"
@@ -216,95 +256,115 @@ main: kit: entity: active: {
             header: [
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "create_target_if_missing"
-                or: "create_target_if_missing"
+                or: "Create-Target-If-Missing"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "destination"
-                or: "destination"
+                or: "Destination"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "if_match"
-                or: "if_match"
+                or: "If-Match"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "operation"
-                or: "operation"
+                or: "Operation"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "target"
-                or: "target"
+                or: "Target"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "content"
+                explode: false
                 k: "header"
                 n: "target_scope"
-                or: "target_scope"
+                or: "Target-Scope"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "target_type"
-                or: "target_type"
+                or: "Target-Type"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "within"
-                or: "within"
+                or: "Within"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
           }
           m: "PATCH"
           o: "/active/"
-          q: {
-            exist: [
-              "create_target_if_missing"
-              "destination"
-              "if_match"
-              "markdown_patch_version"
-              "operation"
-              "reject_if_content_preexist"
-              "target"
-              "target_scope"
-              "target_type"
-              "within"
+          rb: {
+            alternatives: [
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.patch-instruction+json"
+              }
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
             ]
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -343,21 +403,18 @@ main: kit: entity: active: {
             query: [
               {
                 ex: "false"
+                explode: true
                 k: "query"
                 n: "permanent"
                 or: "permanent"
                 r: false
+                style: "form"
                 t: "`$STRING`"
               }
             ]
           }
           m: "DELETE"
           o: "/active/"
-          q: {
-            exist: [
-              "permanent"
-            ]
-          }
           s: [
             {
               lit: "active"
@@ -374,6 +431,7 @@ main: kit: entity: active: {
       name: "update"
       points: [
         {
+          bf: false
           co: {
             id: "PUT /active/"
             source: "openapi3"
@@ -383,29 +441,41 @@ main: kit: entity: active: {
             header: [
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
           }
           m: "PUT"
           o: "/active/"
-          q: {
-            exist: [
-              "markdown_patch_version"
-              "reject_if_content_preexist"
+          rb: {
+            alternatives: [
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
             ]
+            kind: "json"
+            media: "application/json"
+          }
+          rs: {
+            kind: "raw"
+            media: "text/markdown"
           }
           s: [
             {

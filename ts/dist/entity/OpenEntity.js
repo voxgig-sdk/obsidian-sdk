@@ -18,6 +18,7 @@ class OpenEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
         // The registry name is `makeError`; `error` is the local alias.
         makeError: error, featureHook, makePoint, makeRequest, makeResponse, makeResult, makeSpec, } = utility;
         let fres = undefined;
+        let predone = false;
         let ctx = makeContext({
             opname: 'create',
             ctrl,
@@ -66,6 +67,7 @@ class OpenEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
             if (ctx.out.result instanceof Error) {
                 return error(ctx, ctx.out.result);
             }
+            predone = true;
             fres = featureHook(ctx, 'PreDone');
             if (fres instanceof Promise) {
                 await fres;
@@ -79,9 +81,18 @@ class OpenEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
             return (ctx.result && ctx.result.ok) ? this : out;
         }
         catch (err) {
-            fres = featureHook(ctx, 'PreUnexpected');
-            if (fres instanceof Promise) {
-                await fres;
+            // What a hook throws here must not escape the cleaning below.
+            try {
+                // Once per operation: makeError fires it for its own error.
+                if (!ctx.unexpectedFired) {
+                    fres = featureHook(ctx, 'PreUnexpected');
+                    if (fres instanceof Promise) {
+                        await fres;
+                    }
+                }
+            }
+            catch (hookerr) {
+                err = hookerr;
             }
             err = this._unexpected(ctx, err);
             if (err) {
@@ -89,8 +100,14 @@ class OpenEntity extends ObsidianEntityBase_1.ObsidianEntityBase {
             }
             else {
                 // Off-happy-path (throw disabled): typed as any so the method's
-                // Promise<Open> return stays clean under strict null checks.
+                // Promise<OpenEntity> return stays clean under strict null checks.
                 return undefined;
+            }
+        }
+        finally {
+            // A refusal, a failed step or a throw left before PreDone.
+            if (!predone) {
+                await this._lateDone(ctx);
             }
         }
     }

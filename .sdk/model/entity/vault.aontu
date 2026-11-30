@@ -22,7 +22,7 @@ main: kit: entity: vault: {
     destination: {
       h: "Destination"
       n: "destination"
-      r: true
+      r: false
       sh: "For a heading move (operation `replace`, scope `parent`): where the section is re-parented."
       t: "`$OBJECT`"
       union: {
@@ -41,6 +41,7 @@ main: kit: entity: vault: {
       h: "Id"
       n: "id"
       r: false
+      syn: true
       t: "`$STRING`"
     }
     ifMatch: {
@@ -94,7 +95,7 @@ main: kit: entity: vault: {
       h: "Value"
       n: "value"
       r: false
-      sh: "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D a…"
+      sh: "Structured JSON payload: a frontmatter value (any JSON — string, number, boolean, array, object, null; for `prepend`/`append` this merges: list concat, dict merge, string concat), or table rows on a `block` target's `content` cell (a 2-D…"
       t: "`$ANY`"
     }
     within: {
@@ -126,26 +127,32 @@ main: kit: entity: vault: {
             header: [
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "create_target_if_missing"
-                or: "create_target_if_missing"
+                or: "Create-Target-If-Missing"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
@@ -163,16 +170,21 @@ main: kit: entity: vault: {
           o: "/vault/{filename}"
           q: {
             exist: [
-              "create_target_if_missing"
               "id"
-              "markdown_patch_version"
-              "reject_if_content_preexist"
             ]
           }
           r: {
             param: {
               filename: "id"
             }
+          }
+          rb: {
+            kind: "raw"
+            media: "text/markdown"
+          }
+          rs: {
+            kind: "raw"
+            media: "text/markdown"
           }
           s: [
             {
@@ -200,6 +212,10 @@ main: kit: entity: vault: {
           }
           m: "GET"
           o: "/vault/"
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
           s: [
             {
               lit: "vault"
@@ -225,18 +241,22 @@ main: kit: entity: vault: {
             header: [
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "content"
+                explode: false
                 k: "header"
                 n: "target_scope"
-                or: "target_scope"
+                or: "Target-Scope"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
@@ -255,14 +275,34 @@ main: kit: entity: vault: {
           q: {
             exist: [
               "id"
-              "markdown_patch_version"
-              "target_scope"
             ]
           }
           r: {
             param: {
               filename: "id"
             }
+          }
+          rs: {
+            alternatives: [
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.document-map+json"
+              }
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.note+json"
+              }
+              {
+                kind: "raw"
+                media: "text/html"
+              }
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
+            ]
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -288,7 +328,7 @@ main: kit: entity: vault: {
               {
                 k: "param"
                 n: "id"
-                or: "path_to_directory"
+                or: "pathToDirectory"
                 r: true
                 t: "`$STRING`"
               }
@@ -297,6 +337,7 @@ main: kit: entity: vault: {
           m: "GET"
           o: "/vault/{pathToDirectory}/"
           q: {
+            "$action": "vault"
             exist: [
               "id"
             ]
@@ -305,6 +346,10 @@ main: kit: entity: vault: {
             param: {
               pathToDirectory: "id"
             }
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -325,6 +370,19 @@ main: kit: entity: vault: {
       name: "patch"
       points: [
         {
+          bf: [
+            "content"
+            "createTargetIfMissing"
+            "destination"
+            "ifMatch"
+            "operation"
+            "rejectIfContentPreexists"
+            "scope"
+            "target"
+            "targetType"
+            "value"
+            "within"
+          ]
           co: {
             id: "PATCH /vault/{filename}"
             source: "openapi3"
@@ -334,76 +392,96 @@ main: kit: entity: vault: {
             header: [
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "create_target_if_missing"
-                or: "create_target_if_missing"
+                or: "Create-Target-If-Missing"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "destination"
-                or: "destination"
+                or: "Destination"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "if_match"
-                or: "if_match"
+                or: "If-Match"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "operation"
-                or: "operation"
+                or: "Operation"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "target"
-                or: "target"
+                or: "Target"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "content"
+                explode: false
                 k: "header"
                 n: "target_scope"
-                or: "target_scope"
+                or: "Target-Scope"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "target_type"
-                or: "target_type"
+                or: "Target-Type"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
+                explode: false
                 k: "header"
                 n: "within"
-                or: "within"
+                or: "Within"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
@@ -421,23 +499,27 @@ main: kit: entity: vault: {
           o: "/vault/{filename}"
           q: {
             exist: [
-              "create_target_if_missing"
-              "destination"
               "id"
-              "if_match"
-              "markdown_patch_version"
-              "operation"
-              "reject_if_content_preexist"
-              "target"
-              "target_scope"
-              "target_type"
-              "within"
             ]
           }
           r: {
             param: {
               filename: "id"
             }
+          }
+          rb: {
+            alternatives: [
+              {
+                kind: "json"
+                media: "application/vnd.olrapi.patch-instruction+json"
+              }
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
+            ]
+            kind: "json"
+            media: "application/json"
           }
           s: [
             {
@@ -488,10 +570,12 @@ main: kit: entity: vault: {
             query: [
               {
                 ex: "false"
+                explode: true
                 k: "query"
                 n: "permanent"
                 or: "permanent"
                 r: false
+                style: "form"
                 t: "`$STRING`"
               }
             ]
@@ -501,7 +585,6 @@ main: kit: entity: vault: {
           q: {
             exist: [
               "id"
-              "permanent"
             ]
           }
           r: {
@@ -528,6 +611,7 @@ main: kit: entity: vault: {
       name: "update"
       points: [
         {
+          bf: false
           co: {
             id: "PUT /vault/{filename}"
             source: "openapi3"
@@ -537,18 +621,22 @@ main: kit: entity: vault: {
             header: [
               {
                 ex: "2"
+                explode: false
                 k: "header"
                 n: "markdown_patch_version"
-                or: "markdown_patch_version"
+                or: "Markdown-Patch-Version"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
               {
                 ex: "false"
+                explode: false
                 k: "header"
                 n: "reject_if_content_preexist"
-                or: "reject_if_content_preexist"
+                or: "Reject-If-Content-Preexists"
                 r: false
+                style: "simple"
                 t: "`$STRING`"
               }
             ]
@@ -567,14 +655,26 @@ main: kit: entity: vault: {
           q: {
             exist: [
               "id"
-              "markdown_patch_version"
-              "reject_if_content_preexist"
             ]
           }
           r: {
             param: {
               filename: "id"
             }
+          }
+          rb: {
+            alternatives: [
+              {
+                kind: "raw"
+                media: "text/markdown"
+              }
+            ]
+            kind: "json"
+            media: "application/json"
+          }
+          rs: {
+            kind: "raw"
+            media: "text/markdown"
           }
           s: [
             {

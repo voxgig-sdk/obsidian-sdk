@@ -15,6 +15,13 @@ import (
 	vs "github.com/voxgig-sdk/obsidian-sdk/go/utility/struct"
 )
 
+// main.kit.test.live.strict is true (the default is true): a live
+// request that fails, or a live test missing an input it needs,
+// fails the test.
+// An account with no record for a test to read skips it either way.
+const mcpEntityLiveStrict = true
+
+
 func TestMcpEntity(t *testing.T) {
 	t.Run("instance", func(t *testing.T) {
 		testsdk := sdk.TestSDK(nil, nil)
@@ -24,7 +31,21 @@ func TestMcpEntity(t *testing.T) {
 		}
 	})
 
-	t.Run("basic", func(t *testing.T) {
+	t.Run("validate", func(t *testing.T) {
+		if !fhHasFeature("validate") {
+			t.Skip("feature not present in this SDK: validate")
+		}
+		client := sdk.TestSDK(nil, map[string]any{
+			"feature": map[string]any{"validate": map[string]any{"active": true}},
+		})
+		_, err := client.Mcp(nil).Load(map[string]any{"id": 1}, nil)
+		if sdkerr, ok := err.(*core.ObsidianError); !ok || "validate_failed" != sdkerr.Code {
+			t.Fatalf("expected validate_failed, got %v", err)
+		}
+	})
+
+	t.Run("basic", func(tt *testing.T) {
+		var t testing.TB = tt
 		setup := mcpBasicSetup(nil)
 		// Per-op sdk-test-control.json skip — basic test exercises a flow
 		// with multiple ops; skipping any op skips the whole flow.
@@ -32,7 +53,7 @@ func TestMcpEntity(t *testing.T) {
 		if setup.live {
 			_mode = "live"
 		}
-		for _, _op := range []string{"create", "load"} {
+		for _, _op := range []string{"create"} {
 			if _shouldSkip, _reason := isControlSkipped("entityOp", "mcp." + _op, _mode); _shouldSkip {
 				if _reason == "" {
 					_reason = "skipped via sdk-test-control.json"
@@ -41,14 +62,18 @@ func TestMcpEntity(t *testing.T) {
 				return
 			}
 		}
-		// The basic flow consumes synthetic IDs from the fixture. In live mode
-		// without an *_ENTID env override, those IDs hit the live API and 4xx.
-		if setup.syntheticOnly {
-			t.Skip("live entity test uses synthetic IDs from fixture — set OBSIDIAN_TEST_MCP_ENTID JSON to run live")
+		if setup.live && os.Getenv("VOXGIG_GETONLY_GUARD") == "TRUE" {
+			t.Log("LIVE STEP {\"id\":\"mcp.create.0\",\"state\":\"excluded\",\"attempted\":false,\"reason\":\"GET-only live run: needs POST /mcp/\"}")
+			t.Skip("Live coverage incomplete: mcp.create.0 excluded (GET-only live run: needs POST /mcp/)")
 			return
 		}
-		client := setup.client
 
+		client := setup.client
+		_ = client
+
+		if setup.live {
+			livePace()
+		}
 		// CREATE
 		mcpRef01Ent := client.Mcp(nil)
 		mcpRef01Data := core.ToMapAny(vs.GetProp(
@@ -64,22 +89,6 @@ func TestMcpEntity(t *testing.T) {
 		}
 		if mcpRef01Data["id"] == nil {
 			t.Fatal("expected created entity to have an id")
-		}
-
-		// LOAD
-		mcpRef01MatchDt0 := map[string]any{
-			"id": mcpRef01Data["id"],
-		}
-		mcpRef01DataDt0Loaded, err := mcpRef01Ent.Load(mcpRef01MatchDt0, nil)
-		if err != nil {
-			t.Fatalf("load failed: %v", err)
-		}
-		mcpRef01DataDt0LoadResult := core.ToMapAny(entityData(mcpRef01DataDt0Loaded))
-		if mcpRef01DataDt0LoadResult == nil {
-			t.Fatal("expected load result to be a map")
-		}
-		if mcpRef01DataDt0LoadResult["id"] != mcpRef01Data["id"] {
-			t.Fatal("expected load result id to match")
 		}
 
 	})
@@ -119,9 +128,8 @@ func mcpBasicSetup(extra map[string]any) *entityTestSetup {
 		},
 	)
 
-	// Detect ENTID env override before envOverride consumes it. When live
-	// mode is on without a real override, the basic test runs against synthetic
-	// IDs from the fixture and 4xx's. Surface this so the test can skip.
+	// Whether *_ENTID supplied the idmap, read before envOverride consumes it:
+	// without it, the ids a live flow binds are the fixture's synthetic ones.
 	entidEnvRaw := os.Getenv("OBSIDIAN_TEST_MCP_ENTID")
 	idmapOverridden := entidEnvRaw != "" && strings.HasPrefix(strings.TrimSpace(entidEnvRaw), "{")
 
@@ -162,7 +170,7 @@ func mcpBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = sdk.NewObsidianSDK(core.ToMapAny(mergedOpts))
+		client = newClient(core.ToMapAny(mergedOpts))
 	}
 
 	live := env["OBSIDIAN_TEST_LIVE"] == "TRUE"

@@ -1,0 +1,39 @@
+# Entity: obsidian_local_rest
+
+main: kit: entity: obsidian_local_rest: {
+
+  alias: field: {}
+
+  name: "obsidian_local_rest"
+  op: {
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /obsidian-local-rest-api.crt"
+            source: "openapi3"
+            version: 2
+          }
+          m: "GET"
+          o: "/obsidian-local-rest-api.crt"
+          s: [
+            {
+              lit: "obsidian-local-rest-api.crt"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+  fields: {
+  }
+
+
+
+}

@@ -15,6 +15,7 @@ main: kit: flow: BasicMcpFlow:
     }
 
     {
+      a: false,
       i: {
         ref: "mcp_ref01",
         srcdatavar: "mcp_ref01_data",
